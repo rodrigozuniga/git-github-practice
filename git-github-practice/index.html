@@ -1,0 +1,460 @@
+<meta charset="utf-8">
+<title>Git &amp; GitHub Hands-on Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning, calm and exact
+   IDEA a metro map: each exercise is a station, branches are coloured lines
+   PICTURE the course drawn as one metro line with 14 stations, and in every lab a live commit graph drawn as metro lines
+   COLOUR white ground, near-black ink, line colours red / blue / amber / green / purple; terminals are dark
+   TYPE Figtree 800 for titles + Figtree; JetBrains Mono for code
+   LAYOUT laptop: title + score on top, full-width map, then exercises with concept | sample, task, terminal | graph; phone: everything stacked */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#14161a,#e9ecf1);--muted:light-dark(#5b6270,#9aa3b2);
+--rule:light-dark(#e3e6ea,#272d37);--panel:light-dark(#f5f6f8,#151a21);--panel2:light-dark(#eef0f3,#1b212a);
+--red:light-dark(#e6261f,#ff5a4f);--blue:light-dark(#0a5cff,#5b93ff);--amber:#ffb400;--green:light-dark(#00a05a,#2cc47f);--purple:light-dark(#7b3fe4,#a884ff);--pink:light-dark(#d6338a,#f06aae);--cyan:light-dark(#0090b0,#38c2e0);
+--term:#0f1419;--tink:#d7dde5;--tdim:#7d8796;--tgreen:#5fd38d;--tred:#ff7b72;--tcyan:#6cc7ff;--tyellow:#ffd166;
+--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(34px,4.6vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0}
+h2{font-weight:800;font-size:clamp(24px,2.6vw,32px);line-height:1.1;letter-spacing:-.02em;margin:0}
+h3{font-size:18px;margin:0 0 8px;font-weight:800}
+h4{font-size:14px;margin:0 0 8px;font-weight:600;color:var(--muted)}
+code{font-family:var(--mono);font-size:.86em;background:var(--panel2);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{font-family:var(--mono);font-size:13.5px;line-height:1.6;margin:0;overflow-x:auto}
+a{color:var(--blue)}
+.top{border-bottom:1px solid var(--rule)}
+.titlebar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 32px}
+.score{font-size:15px;color:var(--muted);white-space:nowrap}
+.score b{font-size:40px;color:var(--ink);font-weight:800;letter-spacing:-.02em;margin-right:6px;font-variant-numeric:tabular-nums}
+.lede{max-width:68ch;margin:14px 0 6px;font-size:17px}
+.mapwrap{overflow-x:auto;margin:8px -6px 0;padding:0 6px}
+#map{display:block;width:100%;min-width:860px;height:210px}
+#map .st{cursor:pointer}
+#map .st:focus{outline:none}
+#map .st:focus-visible circle,#map .st:hover circle{stroke-width:6}
+.meta{display:flex;flex-wrap:wrap;gap:8px 24px;color:var(--muted);font-size:14px;margin-top:6px}
+.meta details{max-width:100%}
+.meta summary{cursor:pointer;color:var(--ink);font-weight:600}
+.cheat{background:var(--term);color:var(--tink);padding:14px 16px;border-radius:10px;margin-top:10px}
+
+.q{border-bottom:1px solid var(--rule);scroll-margin-top:12px}
+.qhead{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.qnum{flex:none;width:52px;height:52px;border-radius:50%;border:5px solid var(--c);display:grid;place-items:center;font-weight:800;font-size:20px;background:var(--bg)}
+.q.solved .qnum{background:var(--c);color:#fff}
+.qkicker{font-size:14px;color:var(--c);font-weight:600}
+.solvedtag{display:none;margin-left:auto;font-size:13px;font-weight:600;color:var(--green);border:1.5px solid var(--green);border-radius:99px;padding:2px 10px;white-space:nowrap}
+.q.solved .solvedtag{display:inline-block}
+.learn{display:grid;gap:20px 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.learn{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
+.concept p,.concept ul,.concept ol{margin:0 0 10px}
+.concept ul,.concept ol,.task ol,.task ul{padding-left:22px}
+.concept li,.task li{margin-bottom:4px}
+.concept pre.mini{background:var(--panel);border:1px solid var(--rule);padding:8px 12px;border-radius:8px;margin:0 0 10px}
+.sample{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:14px 16px;align-self:start}
+.sample pre .ln,.sol pre .ln{display:block;cursor:pointer;border-radius:4px;padding:0 4px;margin:0 -4px;white-space:pre}
+.sample pre .ln:hover,.sol pre .ln:hover{background:color-mix(in srgb,var(--blue) 12%,transparent)}
+.cm{color:var(--muted)}
+.tip{font-size:13px;color:var(--muted);margin-top:8px}
+.task{margin:22px 0 18px;padding:16px 20px;border-radius:12px;background:color-mix(in srgb,var(--c) 8%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 35%,var(--rule))}
+.task p{margin:0 0 8px}.task ol,.task ul{margin:0 0 6px}
+.task small{color:var(--muted);font-size:14px}
+
+.lab{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.lab{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
+.term{position:relative;background:var(--term);color:var(--tink);border-radius:12px;display:flex;flex-direction:column;min-height:420px;max-height:560px;overflow:hidden;border:1px solid #232b36}
+.tbar{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 14px;border-bottom:1px solid #232b36;font-size:13px;color:var(--tdim)}
+.tbar .dots{display:flex;gap:6px}.tbar .dots i{width:11px;height:11px;border-radius:50%;background:#3a4350;display:block}
+.tbar .ttl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbtn{font:600 13px Figtree,sans-serif;color:var(--tink);background:#222a35;border:1px solid #333d4a;border-radius:7px;padding:5px 11px;cursor:pointer;min-height:30px}
+.tbtn:hover{background:#2c3542}
+.screen{flex:1;overflow-y:auto;padding:10px 14px 14px;font:13.5px/1.5 var(--mono);cursor:text}
+.out div{white-space:pre-wrap;overflow-wrap:anywhere}
+.l-cmd{color:#fff;margin-top:6px}.l-cmd .ps{color:var(--tgreen)}
+.l-err{color:var(--tred)}.l-hint{color:var(--tdim)}.l-add{color:var(--tgreen)}.l-del{color:var(--tred)}.l-hunk{color:var(--tcyan)}.l-ok{color:var(--tgreen)}.l-warn{color:var(--tyellow)}.l-dim{color:var(--tdim)}
+.line{display:flex;gap:8px;align-items:baseline;margin-top:6px}
+.line .ps{color:var(--tgreen);white-space:nowrap;flex:none}
+.line .ps b{color:var(--tcyan);font-weight:600}
+.line input{flex:1;background:transparent;border:0;outline:0;color:#fff;font:16px/1.4 var(--mono);caret-color:var(--tgreen);padding:0;min-width:60px}
+@media(min-width:600px){.line input{font-size:13.5px}}
+.editor{position:absolute;inset:0;background:var(--term);display:flex;flex-direction:column;z-index:2}
+.ebar{display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid #232b36;font-size:13px;color:var(--tdim)}
+.ebar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ebar b{color:#fff;font-family:var(--mono)}
+.editor textarea{flex:1;background:#0b0f14;color:#fff;border:0;outline:0;resize:none;padding:12px 14px;font:16px/1.55 var(--mono)}
+@media(min-width:600px){.editor textarea{font-size:13.5px}}
+.tbtn.primary{background:var(--tgreen);color:#06210f;border-color:var(--tgreen)}
+
+.viz{display:flex;flex-direction:column;gap:12px}
+.panel{border:1px solid var(--rule);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.gscroll{overflow-x:auto;overflow-y:hidden}
+.gscroll svg{display:block}
+.gscroll svg text{font-family:Figtree,sans-serif}
+.gempty{color:var(--muted);font-size:14px;padding:18px 0}
+.flist{display:grid;gap:4px;font-size:14px}
+.frow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:3px 0;border-top:1px solid var(--rule)}
+.frow:first-child{border-top:0}
+.fname{font-family:var(--mono);font-size:13px;margin-right:auto;overflow-wrap:anywhere}
+.chip{font-size:13px;font-weight:600;border-radius:99px;padding:1px 9px;white-space:nowrap;border:1.5px solid currentColor}
+.ch-clean{color:var(--muted);border-color:var(--rule)}
+.ch-untracked{color:var(--red)}.ch-modified{color:var(--amber)}.ch-staged{color:var(--green)}.ch-conflict{color:#fff;background:var(--red);border-color:var(--red)}.ch-ignored{color:var(--muted);border-style:dashed}
+:root .ch-modified{color:light-dark(#a86f00,#ffc640)}
+.fnote{font-size:13px;color:var(--muted);margin-top:8px}
+.banner{font-size:14px;font-weight:600;color:#fff;background:var(--red);border-radius:8px;padding:6px 10px;margin-bottom:8px}
+.ghrepo+.ghrepo{margin-top:12px;padding-top:12px;border-top:1px solid var(--rule)}
+.ghname{font-weight:800;font-size:15px;overflow-wrap:anywhere}
+.ghsub{color:var(--muted);font-size:13px}
+.ghlist{list-style:none;margin:6px 0 0;padding:0;font-size:14px;display:grid;gap:3px}
+.ghlist li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.ghlist .k{font-family:var(--mono);font-size:13px}
+.ghlist .m{color:var(--muted);overflow-wrap:anywhere}
+.st-open{color:var(--green)}.st-merged{color:var(--purple)}.st-closed{color:var(--red)}
+
+.checkrow{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-start;margin:16px 0 8px}
+.btn{font:600 16px Figtree,sans-serif;border-radius:10px;padding:11px 20px;cursor:pointer;border:2px solid var(--ink);background:var(--ink);color:var(--bg);min-height:46px}
+.btn:hover{filter:brightness(1.15)}
+.btn:focus-visible,.tbtn:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.results{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:15px;flex:1 1 320px}
+.results li{display:flex;gap:8px}
+.results .y{color:var(--green);font-weight:800}.results .n{color:var(--red);font-weight:800}
+.results .all{font-weight:800;color:var(--green)}
+.fold{border:1px solid var(--rule);border-radius:10px;margin-top:10px;background:var(--bg)}
+.fold>summary{cursor:pointer;padding:12px 16px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px;min-height:44px;align-items:center}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"Show";font-weight:500;color:var(--muted);font-size:14px}
+.fold[open]>summary::after{content:"Hide"}
+.fold>.body{padding:0 16px 14px}
+.fold.sol>summary{color:var(--c)}
+.sol pre,.realbox pre{background:var(--panel);border:1px solid var(--rule);padding:12px 14px;border-radius:8px;margin:0 0 10px}
+.hints{display:grid;gap:0}
+.realbox p{margin:0 0 10px}
+.realbox details summary{cursor:pointer;color:var(--muted);font-size:14px;margin-bottom:8px}
+footer{color:var(--muted);font-size:14px}
+@media(prefers-reduced-motion:no-preference){.qnum{transition:background .3s}}
+</style>
+
+<header class="band top">
+  <div class="wrap">
+    <div class="titlebar">
+      <h1>Git &amp; GitHub, hands-on</h1>
+      <div class="score"><b id="doneN">0</b>of 14 exercises solved</div>
+    </div>
+    <p class="lede">Fourteen exercises, from your first commit to pull requests and forks. Each one explains the idea, then gives you a live terminal and a commit graph that redraws as you type. Hints and solutions stay folded until you open them.</p>
+    <div class="mapwrap"><svg id="map" role="img" aria-label="Course map: 14 exercises grouped into Basics, Branching, Undo and stash, GitHub, and Advanced"></svg></div>
+    <div class="meta">
+      <span>The terminals are simulated. Nothing touches your files or your GitHub account.</span>
+      <details><summary>Terminal cheat sheet</summary><pre class="cheat" id="cheat"></pre></details>
+    </div>
+  </div>
+</header>
+
+<main id="qs"></main>
+
+<footer class="band"><div class="wrap">To practise each exercise on a real repository, run <code>bash practice.sh setup N</code> from the <code>git-github-practice</code> folder (<a href="practice.sh">view practice.sh</a>), then <code>bash practice.sh check N</code>. The simulator covers the everyday subset of Git, and real Git has many more options.</div></footer>
+
+<script src="sim.js"></script>
+<script src="questions.js"></script>
+<script>
+{
+const Q = window.EXERCISES;
+const GROUPS = { 'Basics': '--red', 'Branching': '--blue', 'Undo & stash': '--amber', 'GitHub': '--green', 'Advanced': '--purple' };
+const LANES = ['--red', '--blue', '--green', '--purple', '--amber', '--pink', '--cyan'];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const css = v => 'var(' + v + ')';
+const union = (...o) => [...new Set(o.flatMap(x => Object.keys(x || {})))].sort();
+let solved = new Set();
+try { solved = new Set(JSON.parse(localStorage.getItem('git-lab-solved') || '[]')); } catch (e) {}
+const saveSolved = () => { try { localStorage.setItem('git-lab-solved', JSON.stringify([...solved])); } catch (e) {} };
+
+document.getElementById('cheat').textContent = new GitSim().run('help').text;
+
+/* ---------- code blocks with click-to-paste lines ---------- */
+function codeHTML(src) {
+  return src.split('\n').map(l => {
+    const i = l.search(/\s#\s|^#/);
+    const cmd = i < 0 ? l : l.slice(0, i), cm = i < 0 ? '' : l.slice(i);
+    const isCmd = cmd.trim() && !/[<>]id>|<commit>/.test(cmd) && !cmd.trim().startsWith('#');
+    return '<span class="ln"' + (isCmd ? ' data-cmd="' + esc(cmd.trim()) + '" title="Click to paste into the terminal"' : '') + '>' + esc(cmd) + (cm ? '<span class="cm">' + esc(cm) + '</span>' : '') + '</span>';
+  }).join('');
+}
+
+/* ---------- build exercise sections ---------- */
+const main = document.getElementById('qs');
+main.innerHTML = Q.map((q, i) => {
+  const n = i + 1, col = css(GROUPS[q.group]);
+  const hints = q.hints.map((h, k) => '<details class="fold"><summary>Hint ' + (k + 1) + '</summary><div class="body">' + h + '</div></details>').join('');
+  return '<section class="q band" id="q' + n + '" style="--c:' + col + '">' +
+  '<div class="wrap">' +
+  '<div class="qhead"><div class="qnum">' + n + '</div><div><div class="qkicker">' + esc(q.group) + '</div><h2>' + esc(q.title) + '</h2></div><span class="solvedtag">Solved</span></div>' +
+  '<div class="learn"><div class="concept"><h3>The concept</h3>' + q.concept + '</div>' +
+  '<div class="sample"><h4>Sample commands</h4><pre>' + codeHTML(q.sample) + '</pre><div class="tip">Click a line to paste it into the terminal below.</div></div></div>' +
+  '<div class="task"><h3>Question ' + n + ': your task</h3>' + q.task + '</div>' +
+  '<div class="lab" data-i="' + i + '">' +
+    '<div class="term"><div class="tbar"><span class="dots"><i></i><i></i><i></i></span><span class="ttl">Terminal (simulated)</span><button class="tbtn" data-act="reset" type="button">Reset</button></div>' +
+    '<div class="screen"><div class="out" aria-live="polite"></div><label class="line"><span class="ps"></span><input type="text" id="in' + n + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Terminal input for exercise ' + n + '"></label></div>' +
+    '<div class="editor" hidden><div class="ebar"><span>Editing <b></b></span><button class="tbtn primary" data-act="save" type="button">Save</button><button class="tbtn" data-act="cancel" type="button">Cancel</button></div><textarea spellcheck="false" aria-label="File editor"></textarea></div></div>' +
+    '<div class="viz"><div class="panel"><h4>Commit graph</h4><div class="gscroll"></div></div>' +
+    '<div class="panel"><h4>Files</h4><div class="fbody"></div></div>' +
+    '<div class="panel ghp" hidden><h4>GitHub (simulated)</h4><div class="ghbody"></div></div></div>' +
+  '</div>' +
+  '<div class="checkrow"><button class="btn" data-act="check" type="button">Check my work</button><ul class="results"></ul></div>' +
+  '<div class="hints">' + hints + '</div>' +
+  '<details class="fold sol"><summary>Solution</summary><div class="body sol"><pre>' + codeHTML(q.solution) + '</pre><p>' + q.explain + '</p></div></details>' +
+  '<details class="fold"><summary>Practice in a real repository</summary><div class="body realbox">' +
+    '<p>' + (q.realNote || 'Creates a real repository at <code>~/git-practice/q' + n + '</code> on your computer.') + '</p>' +
+    '<p>In a terminal, from the <code>git-github-practice</code> folder:</p>' +
+    '<pre>bash practice.sh setup ' + n + '\ncd ~/git-practice/q' + n + '\n# ...do the task with real git...\nbash practice.sh check ' + n + '</pre>' +
+    '<details><summary>What the setup script runs</summary><pre>' + esc(q.real.setup) + '</pre></details>' +
+  '</div></details>' +
+  '</div></section>';
+}).join('');
+
+/* ---------- labs ---------- */
+const labs = [];
+document.querySelectorAll('.lab').forEach(el => {
+  const i = +el.dataset.i, q = Q[i];
+  const lab = { i, q, el, out: el.querySelector('.out'), input: el.querySelector('input'), ps: el.querySelector('.line .ps'),
+    screen: el.querySelector('.screen'), ed: el.querySelector('.editor'), ta: el.querySelector('textarea'), edName: el.querySelector('.ebar b'),
+    graph: el.querySelector('.gscroll'), files: el.querySelector('.fbody'), ghp: el.querySelector('.ghp'), gh: el.querySelector('.ghbody'),
+    section: el.closest('.q'), results: el.closest('.wrap').querySelector('.results'), hist: [], hpos: 0, editing: null };
+  labs.push(lab);
+  reset(lab);
+  lab.input.addEventListener('keydown', e => onKey(lab, e));
+  lab.screen.addEventListener('click', e => { if (!window.getSelection().toString()) lab.input.focus({ preventScroll: true }); });
+  el.querySelector('[data-act=reset]').addEventListener('click', () => { reset(lab); lab.results.innerHTML = ''; lab.input.focus(); });
+  el.querySelector('[data-act=save]').addEventListener('click', () => saveEdit(lab));
+  el.querySelector('[data-act=cancel]').addEventListener('click', () => closeEdit(lab));
+  lab.ta.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveEdit(lab); } if (e.key === 'Escape') closeEdit(lab); });
+  lab.section.querySelector('[data-act=check]').addEventListener('click', () => check(lab));
+  lab.section.querySelectorAll('.ln[data-cmd]').forEach(ln => ln.addEventListener('click', () => { lab.input.value = ln.dataset.cmd; lab.input.focus(); }));
+});
+
+function reset(lab) {
+  lab.sim = new GitSim();
+  try { lab.q.setup(lab.sim); } catch (e) { console.error(e); }
+  lab.out.innerHTML = '';
+  print(lab, 'Type commands below and press Enter. Try git status, or type help.', 'l-dim');
+  closeEdit(lab);
+  refresh(lab);
+}
+function print(lab, text, cls) { const d = document.createElement('div'); d.className = cls || ''; d.textContent = text; lab.out.appendChild(d); }
+function classify(lines) {
+  let sec = '';
+  return lines.map(l => {
+    if (/^Changes to be committed/.test(l)) sec = 'add'; else if (/^(Changes not staged|Untracked files|Unmerged paths)/.test(l)) sec = 'del'; else if (l === '') sec = '';
+    if (/^(fatal|error|bash):|^CONFLICT|^ ! \[rejected\]|^X |^Automatic merge failed|^aborted:/.test(l)) return 'l-err';
+    if (/^hint:|^  \(use /.test(l)) return 'l-hint';
+    if (/^✓|^Successfully|^Fast-forward|^Merge made|^Switched to|^ \* \[new/.test(l)) return 'l-ok';
+    if (/^@@/.test(l)) return 'l-hunk';
+    if (/^\+(?!\+\+)/.test(l)) return 'l-add';
+    if (/^-(?!--)/.test(l)) return 'l-del';
+    if (/^\t/.test(l) && sec) return 'l-' + sec;
+    if (/^(remote:|warning:)/.test(l)) return 'l-warn';
+    if (/^\?\? /.test(l)) return 'l-del';
+    return '';
+  });
+}
+function prompt(lab) {
+  const s = lab.sim; let p = esc(s.dir);
+  if (s.inited) { const b = s.head.branch !== undefined ? s.head.branch : s.head.detached + '…'; const op = s.op ? '|' + s.op.kind.toUpperCase().replace('CHERRY-PICK', 'CHERRY-PICKING') : ''; p += ' <b>(' + esc(b + op) + ')</b>'; }
+  return p + ' $';
+}
+function run(lab, cmd) {
+  const d = document.createElement('div'); d.className = 'l-cmd'; d.innerHTML = '<span class="ps">' + prompt(lab) + '</span> '; d.appendChild(document.createTextNode(cmd)); lab.out.appendChild(d);
+  if (!cmd.trim()) return;
+  const r = lab.sim.run(cmd);
+  if (r.clear) lab.out.innerHTML = '';
+  if (r.text) { const L = r.text.split('\n'); const c = classify(L); L.forEach((l, k) => print(lab, l, c[k])); }
+  if (r.edit) openEdit(lab, r.edit);
+  refresh(lab);
+}
+function onKey(lab, e) {
+  if (e.key === 'Enter') { const v = lab.input.value; lab.input.value = ''; if (v.trim()) { lab.hist.push(v); } lab.hpos = lab.hist.length; run(lab, v); lab.screen.scrollTop = lab.screen.scrollHeight; }
+  else if (e.key === 'ArrowUp') { if (lab.hpos > 0) { lab.hpos--; lab.input.value = lab.hist[lab.hpos]; } e.preventDefault(); }
+  else if (e.key === 'ArrowDown') { if (lab.hpos < lab.hist.length) { lab.hpos++; lab.input.value = lab.hist[lab.hpos] || ''; } e.preventDefault(); }
+  else if (e.key === 'l' && e.ctrlKey) { lab.out.innerHTML = ''; e.preventDefault(); }
+  else if (e.key === 'Tab') { e.preventDefault(); complete(lab); }
+}
+function complete(lab) {
+  const v = lab.input.value, m = v.match(/(\S*)$/), part = m[1]; if (!part) return;
+  const s = lab.sim; const pool = [...new Set([...Object.keys(s.work), ...Object.keys(s.branches), ...Object.keys(s.rrefs), ...Object.keys(s.tags)])];
+  const hits = pool.filter(x => x.startsWith(part));
+  if (hits.length === 1) lab.input.value = v.slice(0, v.length - part.length) + hits[0] + ' ';
+  else if (hits.length > 1) { let pre = hits[0]; hits.forEach(h => { while (!h.startsWith(pre)) pre = pre.slice(0, -1); }); if (pre.length > part.length) lab.input.value = v.slice(0, v.length - part.length) + pre; else print(lab, hits.join('  '), 'l-dim'); }
+}
+function openEdit(lab, path) {
+  lab.editing = path; lab.edName.textContent = path; lab.ta.value = lab.sim.work[path] !== undefined ? lab.sim.work[path].replace(/\n$/, '') : '';
+  lab.ed.hidden = false; lab.ta.focus();
+}
+function saveEdit(lab) {
+  if (!lab.editing) return;
+  lab.sim.work[lab.editing] = lab.ta.value.replace(/\n*$/, '') + '\n';
+  print(lab, '(saved ' + lab.editing + ')', 'l-dim'); closeEdit(lab); refresh(lab);
+}
+function closeEdit(lab) { lab.editing = null; lab.ed.hidden = true; if (lab.input && document.activeElement === lab.ta) lab.input.focus(); }
+
+function refresh(lab) {
+  lab.ps.innerHTML = prompt(lab);
+  drawGraph(lab);
+  drawFiles(lab);
+  drawGH(lab);
+  lab.screen.scrollTop = lab.screen.scrollHeight;
+}
+
+/* ---------- commit graph (metro style) ---------- */
+function drawGraph(lab) {
+  const s = lab.sim, C = s.C, box = lab.graph;
+  const rank = b => (b === 'main' || b === 'master') ? 0 : 1;
+  const refs = [];
+  Object.keys(s.branches).sort((a, b) => rank(a) - rank(b) || (s.bseq[a] || 0) - (s.bseq[b] || 0)).forEach(b => refs.push({ name: b, id: s.branches[b], kind: b === s.head.branch ? 'cur' : 'local' }));
+  if (s.head.branch === undefined && s.head.detached) refs.unshift({ name: 'HEAD', id: s.head.detached, kind: 'head' });
+  Object.keys(s.rrefs).sort().forEach(r => refs.push({ name: r, id: s.rrefs[r], kind: 'remote' }));
+  Object.keys(s.tags).sort().forEach(t => refs.push({ name: t, id: s.tags[t].id, kind: 'tag' }));
+  const vis = new Set(); refs.forEach(r => s.anc(r.id).forEach(x => vis.add(x)));
+  if (!vis.size) { box.innerHTML = '<div class="gempty">' + (s.inited ? 'No commits yet. Your first commit will appear here.' : 'Not a Git repository yet. Run git init.') + '</div>'; return; }
+  const list = [...vis].map(id => C[id]).sort((a, b) => a.seq - b.seq);
+  const lane = {}, owners = [];
+  const claim = r => { let id = r.id, used = false; const L = owners.length; while (id && lane[id] === undefined && vis.has(id)) { lane[id] = L; used = true; id = C[id].parents[0]; } if (used) owners.push(r.name.replace(/^[^/]+\/(?=.)/, m => (s.remotes[m.slice(0, -1)] ? '' : m))); };
+  refs.filter(r => r.kind !== 'tag').forEach(claim); refs.filter(r => r.kind === 'tag').forEach(claim);
+  for (const c of list.slice().reverse()) if (lane[c.id] === undefined) claim({ id: c.id, name: '' });
+  const colorOf = {}; let k = 0;
+  owners.forEach((o, L) => { if (o === 'main' || o === 'master') colorOf[L] = '--red'; });
+  owners.forEach((o, L) => { if (colorOf[L]) return; const same = owners.findIndex((x, j) => j < L && x === o && o); if (same >= 0) { colorOf[L] = colorOf[same]; return; } k++; colorOf[L] = LANES[k % LANES.length] === '--red' ? LANES[(++k) % LANES.length] : LANES[k % LANES.length]; });
+  const labels = {};
+  refs.forEach(r => { (labels[r.id] = labels[r.id] || []).push(r); });
+  const W8 = t => Math.ceil(t.length * 7.4 + 18);
+  const txt = r => r.kind === 'cur' ? 'HEAD → ' + r.name : r.kind === 'tag' ? 'tag ' + r.name : r.name;
+  const nL = owners.length, maxLab = new Array(nL).fill(0);
+  list.forEach(c => { const n = (labels[c.id] || []).length; maxLab[lane[c.id]] = Math.max(maxLab[lane[c.id]], n); });
+  const laneY = []; let y = 10;
+  for (let L = 0; L < nL; L++) { y += maxLab[L] * 24 + 14; laneY[L] = y; y += 56; }
+  const H = y - 6;
+  const xs = {}, ws = {}, GAP = 40; let x = 14;
+  list.forEach(c => { const w = Math.max(110, ...((labels[c.id] || []).map(r => W8(txt(r))))) ; xs[c.id] = x + w / 2; ws[c.id] = w; x += w + GAP; });
+  const W = x - GAP + 14;
+  let edges = '', nodes = '', labs = '';
+  for (const c of list) {
+    const xc = xs[c.id], yc = laneY[lane[c.id]];
+    c.parents.forEach((p, pi) => {
+      if (!vis.has(p)) return;
+      const xp = xs[p], yp = laneY[lane[p]];
+      const col = css(colorOf[pi === 0 ? lane[c.id] : lane[p]]);
+      let d;
+      if (yp === yc) d = 'M' + xp + ' ' + yp + 'H' + xc;
+      else if (pi === 0) { const a = xp + ws[p] / 2; d = 'M' + xp + ' ' + yp + 'H' + a + 'L' + (a + GAP) + ' ' + yc + 'H' + xc; }
+      else { const b = xc - ws[c.id] / 2; d = 'M' + xp + ' ' + yp + 'H' + (b - GAP) + 'L' + b + ' ' + yc + 'H' + xc; }
+      edges += '<path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>';
+    });
+    const col = css(colorOf[lane[c.id]]), isHead = c.id === s.headId();
+    nodes += '<g><title>' + esc(c.id + '  ' + c.msg.split('\n')[0] + '  (' + c.author + ')') + '</title>' +
+      (isHead ? '<circle cx="' + xc + '" cy="' + yc + '" r="12" fill="' + col + '" opacity=".22"/>' : '') +
+      '<circle cx="' + xc + '" cy="' + yc + '" r="' + (c.parents.length > 1 ? 8 : 7.5) + '" fill="var(--bg)" stroke="' + col + '" stroke-width="' + (c.parents.length > 1 ? 5 : 4) + '"/>' +
+      '<text x="' + xc + '" y="' + (yc + 27) + '" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="13" fill="var(--ink)" font-weight="600">' + c.id + '</text>' +
+      '<text x="' + xc + '" y="' + (yc + 44) + '" text-anchor="middle" font-size="13" fill="var(--muted)">' + esc(trunc(c.msg.split('\n')[0], Math.floor((ws[c.id] + GAP - 10) / 6.8))) + '</text></g>';
+    (labels[c.id] || []).forEach((r, j) => {
+      const t = txt(r), w = W8(t), ly = yc - 18 - (j + 1) * 24 + 4, lx = xc - w / 2;
+      let fill = 'var(--bg)', stroke = col, tc = 'var(--ink)', dash = '';
+      if (r.kind === 'cur') { fill = col; stroke = col; tc = colorOf[lane[c.id]] === '--amber' ? '#14161a' : '#fff'; }
+      if (r.kind === 'head') { fill = 'var(--ink)'; stroke = 'var(--ink)'; tc = 'var(--bg)'; }
+      if (r.kind === 'remote') { stroke = 'var(--muted)'; tc = 'var(--muted)'; dash = ' stroke-dasharray="4 3"'; }
+      if (r.kind === 'tag') { fill = 'var(--panel2)'; stroke = 'var(--ink)'; }
+      labs += '<rect x="' + lx + '" y="' + ly + '" width="' + w + '" height="21" rx="10.5" fill="' + fill + '" stroke="' + stroke + '" stroke-width="1.6"' + dash + '/>' +
+        '<text x="' + xc + '" y="' + (ly + 15) + '" text-anchor="middle" font-size="13" font-weight="600" fill="' + tc + '">' + esc(t) + '</text>';
+    });
+  }
+  box.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Commit graph">' + edges + nodes + labs + '</svg>';
+  box.scrollLeft = box.scrollWidth;
+}
+function trunc(s, n) { return s.length > n ? s.slice(0, Math.max(1, n - 1)) + '…' : s; }
+
+/* ---------- files ---------- */
+function drawFiles(lab) {
+  const s = lab.sim, Hd = s.headTree(), I = s.index, Wk = s.work, cs = s.op ? s.op.conflicts : new Set();
+  let html = '';
+  if (s.op) html += '<div class="banner">' + esc(s.op.kind === 'merge' ? 'Merge in progress' : s.op.kind === 'rebase' ? 'Rebase in progress' : s.op.kind + ' in progress') + (cs.size ? ': resolve ' + cs.size + ' conflicted file' + (cs.size > 1 ? 's' : '') : '') + '</div>';
+  const rows = union(Hd, I, Wk).map(p => {
+    const ch = [];
+    if (cs.has(p)) ch.push(['conflict', 'conflict']);
+    else if (I[p] === undefined && Hd[p] === undefined) ch.push(s.ignored(p) ? ['ignored', 'ignored'] : ['untracked', 'untracked']);
+    else {
+      if (Hd[p] !== I[p]) ch.push(['staged', Hd[p] === undefined ? 'staged: new' : I[p] === undefined ? 'staged: deleted' : 'staged: modified']);
+      if (I[p] !== undefined && Wk[p] !== I[p]) ch.push(['modified', Wk[p] === undefined ? 'deleted' : 'modified']);
+      if (I[p] === undefined && Wk[p] !== undefined) ch.push(s.ignored(p) ? ['ignored', 'ignored'] : ['untracked', 'untracked']);
+      if (!ch.length) ch.push(['clean', 'committed']);
+    }
+    return '<div class="frow"><span class="fname">' + esc(p) + '</span>' + ch.map(c => '<span class="chip ch-' + c[0] + '">' + esc(c[1]) + '</span>').join('') + '</div>';
+  });
+  html += rows.length ? '<div class="flist">' + rows.join('') + '</div>' : '<div class="gempty">No files.</div>';
+  if (s.stashes.length) html += '<div class="fnote">Stash: ' + s.stashes.map((x, k) => 'stash@{' + k + '} ' + esc(x.msg)).join(' · ') + '</div>';
+  lab.files.innerHTML = html;
+}
+
+/* ---------- GitHub panel ---------- */
+function drawGH(lab) {
+  const s = lab.sim, keys = Object.keys(s.S);
+  lab.ghp.hidden = !keys.length; if (!keys.length) return;
+  lab.gh.innerHTML = keys.map(k => {
+    const R = s.S[k], br = Object.keys(R.branches).sort((a, b) => (a === R.def ? -1 : b === R.def ? 1 : a < b ? -1 : 1));
+    const isFork = R.forkOf ? '<div class="ghsub">forked from ' + esc(R.forkOf) + '</div>' : (R.desc ? '<div class="ghsub">' + esc(R.desc) + '</div>' : '');
+    let h = '<div class="ghrepo"><div class="ghname">github.com/' + esc(R.key) + '</div>' + isFork;
+    h += br.length ? '<ul class="ghlist">' + br.map(b => { const c = s.C[R.branches[b]]; return '<li><span class="k">' + esc(b) + '</span><span class="k">' + c.id + '</span><span class="m">' + esc(trunc(c.msg.split('\n')[0], 40)) + '</span></li>'; }).join('') + '</ul>'
+      : '<div class="ghsub" style="margin-top:6px">Empty repository: push to it with <code>git push -u origin main</code></div>';
+    const items = R.issues.map(x => ({ t: 'Issue', ...x })).concat(R.prs.map(x => ({ t: 'PR', ...x }))).sort((a, b) => a.n - b.n);
+    if (items.length) h += '<ul class="ghlist" style="margin-top:8px">' + items.map(x => '<li><b>#' + x.n + '</b><span>' + x.t + ': ' + esc(x.title) + '</span>' + (x.t === 'PR' ? '<span class="m">' + esc(x.head) + ' → ' + esc(x.base) + '</span>' : '') + '<span class="st-' + x.state.toLowerCase() + '"><b>' + x.state.toLowerCase() + (x.method ? ' (' + x.method + ')' : '') + '</b></span></li>').join('') + '</ul>';
+    return h + '</div>';
+  }).join('');
+}
+
+/* ---------- checking ---------- */
+function check(lab) {
+  const res = lab.q.checks.map(([label, f]) => { let ok = false; try { ok = !!f(lab.sim); } catch (e) { ok = false; } return [label, ok]; });
+  const all = res.every(r => r[1]);
+  lab.results.innerHTML = (all ? '<li class="all">All checks pass. Exercise solved.</li>' : '') + res.map(([l, ok]) => '<li><span class="' + (ok ? 'y' : 'n') + '">' + (ok ? '✓' : '✗') + '</span><span>' + esc(l) + '</span></li>').join('');
+  if (all) { solved.add(lab.q.id); saveSolved(); paintSolved(); }
+}
+function paintSolved() {
+  labs.forEach(l => l.section.classList.toggle('solved', solved.has(l.q.id)));
+  document.getElementById('doneN').textContent = Q.filter(q => solved.has(q.id)).length;
+  drawMap();
+}
+
+/* ---------- course map ---------- */
+const map = document.getElementById('map');
+function drawMap() {
+  const W = Math.max(map.clientWidth || 860, 860), Hh = 210;
+  const left = 34, step = (W - left * 2) / (Q.length - 1);
+  const gnames = Object.keys(GROUPS), lvl = g => (gnames.indexOf(g) % 2 ? 92 : 148);
+  const pts = Q.map((q, i) => ({ x: left + i * step, y: lvl(q.group), q, i }));
+  let paths = '', st = '', gl = '';
+  gnames.forEach((g, gi) => {
+    const P = pts.filter(p => p.q.group === g); if (!P.length) return;
+    const prev = pts[P[0].i - 1];
+    let d = prev ? 'M' + prev.x + ' ' + prev.y + 'L' + P[0].x + ' ' + P[0].y : 'M' + P[0].x + ' ' + P[0].y;
+    d += 'H' + P[P.length - 1].x;
+    paths += '<path d="' + d + '" fill="none" stroke="' + css(GROUPS[g]) + '" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>';
+    const cx = (P[0].x + P[P.length - 1].x) / 2, below = P[0].y + 42;
+    gl += '<text x="' + cx + '" y="' + below + '" text-anchor="middle" font-size="14" font-weight="800" fill="' + css(GROUPS[g]) + '">' + esc(g) + '</text>';
+  });
+  pts.forEach(p => {
+    const c = css(GROUPS[p.q.group]), done = solved.has(p.q.id);
+    st += '<g class="st" tabindex="0" role="link" data-n="' + (p.i + 1) + '" aria-label="Exercise ' + (p.i + 1) + ': ' + esc(p.q.station) + (done ? ', solved' : '') + '">' +
+      '<circle cx="' + p.x + '" cy="' + p.y + '" r="14" fill="' + (done ? c : 'var(--bg)') + '" stroke="' + c + '" stroke-width="4.5"/>' +
+      '<text x="' + p.x + '" y="' + (p.y + 4.5) + '" text-anchor="middle" font-size="13" font-weight="800" fill="' + (done ? (p.q.group === 'Undo & stash' ? '#14161a' : '#fff') : 'var(--ink)') + '">' + (p.i + 1) + '</text>' +
+      '<text transform="translate(' + (p.x + 6) + ' ' + (p.y - 22) + ') rotate(-38)" font-size="14" font-weight="600" fill="var(--ink)">' + esc(p.q.station) + '</text></g>';
+  });
+  map.setAttribute('viewBox', '0 0 ' + W + ' ' + Hh);
+  map.innerHTML = paths + gl + st;
+  map.querySelectorAll('.st').forEach(g => {
+    const go = () => document.getElementById('q' + g.dataset.n).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    g.addEventListener('click', go); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+}
+const mapRO = new ResizeObserver(() => drawMap()); mapRO.observe(map);
+paintSolved();
+}
+</script>
