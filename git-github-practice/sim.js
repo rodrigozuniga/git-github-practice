@@ -88,6 +88,7 @@ function tokenize(line) {
     if (c === '&' && line[i + 1] === '&') { push(); groups.push([]); i++; continue; }
     if (c === ';') { push(); groups.push([]); continue; }
     if (c === '>') { push(); if (line[i + 1] === '>') { groups[groups.length - 1].push({ op: '>>' }); i++; } else groups[groups.length - 1].push({ op: '>' }); continue; }
+    if (c === '|') return { error: 'pipes (|) are not supported in this simulator. Run the command on its own.' };
     if (c === '#' && cur === null) break;
     if (c === '\\' && line[i + 1] !== undefined) { if (cur === null) cur = ''; cur += line[++i]; continue; }
     if (cur === null) cur = '';
@@ -112,6 +113,7 @@ const HELP = [
   '        rebase [--continue|--abort|--skip]  cherry-pick  revert  stash [push|list|pop|apply|drop|show]',
   '        tag [-a] [-m] [-d]  remote [-v|add|remove|rename|set-url]  fetch [--prune]  pull [--rebase]',
   '        push [-u] [--force] [--tags] [--delete]  config',
+  '        ls-files [-m|-d|-o|-i|-s] [--exclude-standard]  ls-tree [-r] [-d] [-t] [-l] [--name-only] <tree-ish>',
   'GitHub: gh pr create|list|view|merge|checkout|close   gh issue create|list|view|close   gh repo view',
   'Chain commands with &&. Use ↑/↓ for history. Nothing here touches your real files or GitHub.'
 ].join('\n');
@@ -410,7 +412,8 @@ class GitSim {
       show: this.show, branch: this.branch, switch: a2 => this.switchCmd(a2, false), checkout: a2 => this.switchCmd(a2, true),
       restore: this.restore, reset: this.reset, merge: this.merge, rebase: this.rebase, 'cherry-pick': this.cherryPick,
       revert: this.revert, stash: this.stash, tag: this.tag, remote: this.remote, fetch: this.fetch, pull: this.pull,
-      push: this.push, clone: this.clone, config: this.config, rm: this.grm, mv: this.gmv
+      push: this.push, clone: this.clone, config: this.config, rm: this.grm, mv: this.gmv,
+      'ls-files': this.lsFiles, 'ls-tree': this.lsTree
     }[sub];
     if (!fn) this.die("git: '" + sub + "' is not a git command, or this simulator doesn't support it. Type help.");
     return fn.call(this, args);
@@ -978,6 +981,99 @@ class GitSim {
     const id = rev ? this.resolve(rev) : this.headId();
     if (!id) this.die('fatal: Failed to resolve \'' + (rev || 'HEAD') + "' as a valid ref.");
     this.tags[n] = { id, annotated: ann, msg };
+  }
+  /* ---------- plumbing-ish listings ---------- */
+  // Fake but stable 40-hex object id for a file's contents.
+  blobId(text) { let h = ''; for (let i = 0; h.length < 40; i++) h += hash7('blob|' + i + '|' + text); return h.slice(0, 40); }
+  // A pathspec matches the path itself, anything under it (a folder), or a glob where * also crosses /.
+  pathspec(specs) {
+    if (!specs.length) return () => true;
+    const ms = specs.map(sp => {
+      const d = sp.replace(/^\.\/?/, '').replace(/\/$/, '');
+      if (!d) return () => true;
+      if (/[*?[]/.test(d)) { const re = new RegExp('^' + d.split('').map(ch => ch === '*' ? '.*' : ch === '?' ? '.' : /[.+^${}()|\]\\]/.test(ch) ? '\\' + ch : ch).join('') + '$'); return p => re.test(p); }
+      return p => p === d || p.startsWith(d + '/');
+    });
+    return p => ms.some(m => m(p));
+  }
+  lsFiles(a) {
+    const f = { c: false, m: false, d: false, o: false, i: false, s: false, ex: false }; const pos = [];
+    const map = { '-c': 'c', '--cached': 'c', '-m': 'm', '--modified': 'm', '-d': 'd', '--deleted': 'd', '-o': 'o', '--others': 'o', '-i': 'i', '--ignored': 'i', '-s': 's', '--stage': 's', '--exclude-standard': 'ex' };
+    for (const x of a) {
+      if (map[x]) f[map[x]] = true;
+      else if (/^-[cmdois]{2,}$/.test(x)) x.slice(1).split('').forEach(ch => { f[map['-' + ch]] = true; });
+      else if (x === '--') continue;
+      else if (x.startsWith('-')) this.die("error: unknown option '" + x + "'\nusage: git ls-files [-c] [-m] [-d] [-o] [-i] [-s] [--exclude-standard] [<file>...]");
+      else pos.push(x);
+    }
+    if (f.i && !f.ex) this.die('fatal: ls-files -i must be used with either -o or -c, and --exclude-standard (this simulator only reads .gitignore)');
+    const ok = this.pathspec(pos), I = this.index, W = this.work, out = [];
+    const cs = this.op ? this.op.conflicts : new Set();
+    if (!f.m && !f.d && !f.o) f.c = true;
+    if (f.c || f.s) for (const p of keys(I).sort()) {
+      if (!ok(p) || (f.i && !this.ignored(p))) continue;
+      if (f.s) {
+        if (cs.has(p)) { out.push('100644 ' + this.blobId(I[p] || '') + ' 2\t' + p); out.push('100644 ' + this.blobId(W[p] || '') + ' 3\t' + p); }
+        else out.push('100644 ' + this.blobId(I[p]) + ' 0\t' + p);
+      } else out.push(p);
+    }
+    if (f.d) for (const p of keys(I).sort()) if (ok(p) && W[p] === undefined) out.push(p);
+    if (f.m) for (const p of keys(I).sort()) if (ok(p) && (W[p] !== I[p] || cs.has(p))) out.push(p);
+    if (f.o) for (const p of keys(W).sort()) {
+      if (I[p] !== undefined || !ok(p)) continue;
+      const ig = this.ignored(p);
+      if (f.i ? ig : !(f.ex && ig)) out.push(p);
+    }
+    out.forEach(l => this.p(l));
+  }
+  lsTree(a) {
+    const f = { r: false, d: false, t: false, l: false, name: false }; const pos = [];
+    for (const x of a) {
+      if (x === '-r') f.r = true; else if (x === '-d') f.d = true; else if (x === '-t') f.t = true;
+      else if (x === '-l' || x === '--long') f.l = true; else if (x === '--name-only' || x === '--name-status') f.name = true;
+      else if (/^-[rdtl]{2,}$/.test(x)) x.slice(1).split('').forEach(ch => { f[ch] = true; });
+      else if (x === '--') continue;
+      else if (x.startsWith('-')) this.die("error: unknown option '" + x + "'\nusage: git ls-tree [-r] [-d] [-t] [-l] [--name-only] <tree-ish> [<path>...]");
+      else pos.push(x);
+    }
+    if (!pos.length) this.die('usage: git ls-tree [-r] [-d] [-t] [-l] [--name-only] <tree-ish> [<path>...]');
+    const id = this.resolve(pos[0]);
+    if (!id) this.die('fatal: Not a valid object name ' + pos[0]);
+    const T = this.tree(id), files = keys(T).sort();
+    const treeId = dir => this.blobId('tree|' + dir + '|' + files.filter(p => p.startsWith(dir + '/')).map(p => p + '\u0000' + T[p]).join('|'));
+    const size = p => (typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(T[p]).length : T[p].length);
+    const row = (kind, p) => {
+      if (f.name) return p;
+      const isT = kind === 'tree';
+      return (isT ? '040000 tree ' + treeId(p) : '100644 blob ' + this.blobId(T[p])) + (f.l ? ' ' + String(isT ? '-' : size(p)).padStart(7) : '') + '\t' + p;
+    };
+    const dirs = new Set(); files.forEach(p => { const s = p.split('/'); for (let k = 1; k < s.length; k++) dirs.add(s.slice(0, k).join('/')); });
+    // Entries directly inside folder `base` ('' is the top level).
+    const children = base => {
+      const pre = base ? base + '/' : '', seen = new Set(), r = [];
+      for (const p of files) {
+        if (!p.startsWith(pre)) continue;
+        const rest = p.slice(pre.length), slash = rest.indexOf('/');
+        const name = pre + (slash < 0 ? rest : rest.slice(0, slash));
+        if (seen.has(name)) continue; seen.add(name); r.push([slash < 0 ? 'blob' : 'tree', name]);
+      }
+      return r;
+    };
+    let entries = [];
+    const specs = pos.slice(1);
+    if (f.r) {
+      const ok = this.pathspec(specs);
+      const all = files.map(p => ['blob', p]).concat([...dirs].map(d => ['tree', d])).sort((x, y) => x[1] < y[1] ? -1 : 1);
+      entries = all.filter(([k, p]) => (k === 'tree' ? (f.t || f.d) : !f.d) && (ok(p) || specs.some(sp => sp.replace(/\/$/, '').startsWith(p + '/'))));
+    } else if (!specs.length) entries = children('');
+    else for (const sp of specs) {
+      const d = sp.replace(/^\.\/?/, '').replace(/\/$/, '');
+      if (sp.endsWith('/') && dirs.has(d)) entries.push(...children(d));
+      else if (dirs.has(d)) entries.push(['tree', d]);
+      else if (T[d] !== undefined) entries.push(['blob', d]);
+    }
+    if (f.d && !f.r) entries = entries.filter(e => e[0] === 'tree');
+    entries.forEach(([k, p]) => this.p(row(k, p)));
   }
   remote(a) {
     const sub = a[0];
