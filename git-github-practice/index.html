@@ -260,7 +260,7 @@ function classify(lines) {
   });
 }
 function prompt(lab) {
-  const s = lab.sim; let p = esc(s.dir);
+  const s = lab.sim; let p = esc(s.dir + (s.cwd ? '/' + s.cwd : ''));
   if (s.inited) { const b = s.head.branch !== undefined ? s.head.branch : s.head.detached + '…'; const op = s.op ? '|' + s.op.kind.toUpperCase().replace('CHERRY-PICK', 'CHERRY-PICKING') : ''; p += ' <b>(' + esc(b + op) + ')</b>'; }
   return p + ' $';
 }
@@ -282,7 +282,8 @@ function onKey(lab, e) {
 }
 function complete(lab) {
   const v = lab.input.value, m = v.match(/(\S*)$/), part = m[1]; if (!part) return;
-  const s = lab.sim; const pool = [...new Set([...Object.keys(s.work), ...Object.keys(s.branches), ...Object.keys(s.rrefs), ...Object.keys(s.tags)])];
+  const s = lab.sim; const files = [...Object.keys(s.work), ...[...s.dirs].map(d => d + '/')].map(f => s.rel(f));
+  const pool = [...new Set([...files, ...Object.keys(s.branches), ...Object.keys(s.rrefs), ...Object.keys(s.tags)])];
   const hits = pool.filter(x => x.startsWith(part));
   if (hits.length === 1) lab.input.value = v.slice(0, v.length - part.length) + hits[0] + ' ';
   else if (hits.length > 1) { let pre = hits[0]; hits.forEach(h => { while (!h.startsWith(pre)) pre = pre.slice(0, -1); }); if (pre.length > part.length) lab.input.value = v.slice(0, v.length - part.length) + pre; else print(lab, hits.join('  '), 'l-dim'); }

@@ -106,7 +106,8 @@ function repoKey(url) {
 
 const HELP = [
   'Shell:  ls [-a]  cat <file>  echo "text" > file  echo "more" >> file  echo -e "a\\nb" > file',
-  '        touch <file>  rm [-r] <path>  mv <a> <b>  nano|edit <file>  pwd  cd  clear',
+  '        touch <file>  rm [-r] <path>  mv <a> <b>  mkdir [-p]  rmdir  cd <dir>|..  pwd',
+  '        nano|edit <file>  clear',
   'Git:    init  clone  status [-s]  add  commit [-a] [-m] [--amend]  log [--oneline] [--all] [--graph]',
   '        diff [--staged]  show  restore [--staged]  rm [--cached]  mv  reset [--soft|--mixed|--hard]',
   '        branch [-d|-D|-m|-a|-v]  switch [-c]  checkout [-b]  merge [--no-ff|--abort]',
@@ -123,7 +124,7 @@ class GitSim {
   fresh() {
     this.inited = false; this.work = {}; this.index = {}; this.branches = {}; this.bseq = {}; this.tags = {};
     this.rrefs = {}; this.head = { branch: 'main' }; this.remotes = {}; this.upstream = {}; this.stashes = [];
-    this.op = null; this.cfg = {}; this.prev = null;
+    this.op = null; this.cfg = {}; this.prev = null; this.cwd = ''; this.dirs = new Set();
   }
 
   /* ---------- running ---------- */
@@ -162,12 +163,13 @@ class GitSim {
       case 'printf': return this.echo(['-n', '-e'].concat(args));
       case 'cat': return this.cat(args);
       case 'ls': return this.ls(args);
-      case 'touch': args.filter(x => typeof x === 'string').forEach(f => { const p = this.path(f); if (this.work[p] === undefined) this.work[p] = ''; }); return;
+      case 'touch': args.filter(x => typeof x === 'string' && !x.startsWith('-')).forEach(f => { const p = this.path(f); if (this.isDir(p)) return; if (this.work[p] === undefined) this.work[p] = ''; }); return;
       case 'rm': return this.shrm(args);
       case 'mv': return this.shmv(args);
-      case 'mkdir': return;
-      case 'pwd': return this.p('/home/you/' + this.dir);
-      case 'cd': { const d = args[0]; if (!d || d === '~' || d === '..' || d === '.' || d.replace(/\/$/, '') === this.dir) return; this.die('cd: no such file or directory: ' + d); }
+      case 'mkdir': return this.mkdir(args);
+      case 'rmdir': return this.rmdir(args);
+      case 'pwd': return this.p('/home/you/' + this.dir + (this.cwd ? '/' + this.cwd : ''));
+      case 'cd': return this.cd(args);
       case 'clear': this.ui.clear = true; return;
       case 'help': return this.p(HELP);
       case 'nano': case 'vim': case 'vi': case 'code': case 'edit': case 'open': {
@@ -182,7 +184,68 @@ class GitSim {
   }
 
   /* ---------- shell ---------- */
-  path(s) { s = String(s).replace(/^(\.\/)+/, ''); if (s === '.' || s === './' || s === '') return ''; return s.replace(/\/\/+/g, '/').replace(/\/+$/, ''); }
+  // Resolve a path typed by the user to a path from the repository root, relative to the current folder.
+  path(s) {
+    s = String(s);
+    const home = '/home/you/' + this.dir;
+    let base = this.cwd;
+    if (s === '~' || s === home || s.startsWith('~/' + this.dir + '/') || s === '~/' + this.dir || s.startsWith(home + '/')) { s = s.replace(/^~\/?/, '/home/you/').replace(/^\/home\/you\/+/, '/home/you/'); s = s.slice(home.length); base = ''; }
+    else if (s.startsWith('/')) { s = s.slice(1); base = ''; }
+    const out = base ? base.split('/') : [];
+    for (const seg of s.split('/')) {
+      if (seg === '' || seg === '.') continue;
+      if (seg === '..') { out.pop(); continue; }
+      out.push(seg);
+    }
+    return out.join('/');
+  }
+  // Show a root-relative path the way it looks from the current folder.
+  rel(p) {
+    if (!this.cwd) return p;
+    const a = this.cwd.split('/'), b = p.split('/'); let i = 0;
+    while (i < a.length && i < b.length - 1 && a[i] === b[i]) i++;
+    return '../'.repeat(a.length - i) + b.slice(i).join('/');
+  }
+  isDir(p) { return p === '' || this.dirs.has(p) || keys(this.work).some(k => k.startsWith(p + '/')); }
+  needParent(p, who) {
+    const par = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+    if (!this.isDir(par)) this.die(who + ': No such file or directory');
+  }
+  mkdir(a) {
+    const deep = a.some(x => typeof x === 'string' && /^-[a-z]*p/.test(x));
+    const names = a.filter(x => typeof x === 'string' && !x.startsWith('-'));
+    if (!names.length) this.die('usage: mkdir [-p] directory ...');
+    for (const n of names) {
+      const p = this.path(n);
+      if (this.work[p] !== undefined || (p && this.isDir(p) && !deep)) this.die('mkdir: ' + n + ': File exists');
+      if (!p) continue;
+      if (!deep) this.needParent(p, 'mkdir: ' + n);
+      const segs = p.split('/');
+      for (let k = 1; k <= segs.length; k++) {
+        const d = segs.slice(0, k).join('/');
+        if (this.work[d] !== undefined) this.die('mkdir: ' + n + ': Not a directory');
+        this.dirs.add(d);
+      }
+    }
+  }
+  rmdir(a) {
+    for (const n of a.filter(x => typeof x === 'string' && !x.startsWith('-'))) {
+      const p = this.path(n);
+      if (!p || !this.isDir(p)) this.die('rmdir: ' + n + ': No such file or directory');
+      if (keys(this.work).some(k => k.startsWith(p + '/')) || [...this.dirs].some(d => d.startsWith(p + '/'))) this.die('rmdir: ' + n + ': Directory not empty');
+      this.dirs.delete(p);
+      if (this.cwd === p || this.cwd.startsWith(p + '/')) this.cwd = '';
+    }
+  }
+  cd(a) {
+    const d = a.find(x => typeof x === 'string');
+    if (d === undefined || d === '~' || d === '~/' + this.dir) { this.cwd = ''; return; }
+    // Leaving the project folder isn't simulated: going above it just stays at the top.
+    const p = this.path(d);
+    if (this.work[p] !== undefined) this.die('cd: not a directory: ' + d);
+    if (!this.isDir(p)) this.die('cd: no such file or directory: ' + d);
+    this.cwd = p;
+  }
   echo(a) {
     let i = 0, e = false, n = false;
     while (a[i] === '-e' || a[i] === '-n' || a[i] === '-en' || a[i] === '-ne') { if (a[i].includes('e')) e = true; if (a[i].includes('n')) n = true; i++; }
@@ -194,28 +257,28 @@ class GitSim {
     const f = a[ri + 1];
     if (typeof f !== 'string') this.die("bash: syntax error near unexpected token `newline'");
     const p = this.path(f);
-    if (keys(this.work).some(k => k.startsWith(p + '/'))) this.die('bash: ' + f + ': Is a directory');
+    if (this.isDir(p)) this.die('bash: ' + f + ': Is a directory');
     this.work[p] = a[ri].op === '>>' ? (this.work[p] || '') + text : text;
   }
   cat(a) {
     for (const f of a) {
       if (typeof f !== 'string' || f.startsWith('-')) continue;
       const p = this.path(f);
-      if (this.work[p] === undefined) { if (keys(this.work).some(k => k.startsWith(p + '/'))) this.die('cat: ' + f + ': Is a directory'); this.die('cat: ' + f + ': No such file or directory'); }
+      if (this.work[p] === undefined) { if (this.isDir(p)) this.die('cat: ' + f + ': Is a directory'); this.die('cat: ' + f + ': No such file or directory'); }
       this.p(this.work[p].replace(/\n$/, ''));
     }
   }
   ls(a) {
     const all = a.some(x => typeof x === 'string' && /^-[a-z]*a/.test(x));
     const d = a.find(x => typeof x === 'string' && !x.startsWith('-'));
-    const pre = d ? this.path(d) + '/' : '';
-    if (d && this.work[this.path(d)] !== undefined) return this.p(this.path(d));
+    const at = this.path(d === undefined ? '.' : d), pre = at ? at + '/' : '';
+    if (d && this.work[at] !== undefined) return this.p(d);
+    if (!this.isDir(at)) this.die('ls: ' + d + ': No such file or directory');
     const names = new Set();
-    for (const p of keys(this.work)) { if (!p.startsWith(pre)) continue; const seg = p.slice(pre.length).split('/'); names.add(seg.length > 1 ? seg[0] + '/' : seg[0]); }
-    if (d && !names.size) this.die('ls: ' + d + ': No such file or directory');
+    for (const p of keys(this.work).concat([...this.dirs].map(x => x + '/'))) { if (!p.startsWith(pre) || p === pre) continue; const seg = p.slice(pre.length).split('/'); names.add(seg.length > 1 ? seg[0] + '/' : seg[0]); }
     let list = [...names].sort();
     if (!all) list = list.filter(x => !x.startsWith('.'));
-    else if (!d && this.inited) list.unshift('.git/');
+    else if (!at && this.inited) list.unshift('.git/');
     if (list.length) this.p(list.join('  '));
   }
   shrm(a) {
@@ -224,10 +287,11 @@ class GitSim {
       if (typeof f !== 'string' || f.startsWith('-')) continue;
       const p = this.path(f);
       if (this.work[p] !== undefined) { delete this.work[p]; continue; }
-      const sub = keys(this.work).filter(k => k.startsWith(p + '/'));
-      if (!sub.length) this.die('rm: ' + f + ': No such file or directory');
+      if (!p || !this.isDir(p)) this.die('rm: ' + f + ': No such file or directory');
       if (!r) this.die('rm: ' + f + ': is a directory (use rm -r)');
-      sub.forEach(k => delete this.work[k]);
+      keys(this.work).filter(k => k.startsWith(p + '/')).forEach(k => delete this.work[k]);
+      [...this.dirs].filter(x => x === p || x.startsWith(p + '/')).forEach(x => this.dirs.delete(x));
+      if (this.cwd === p || this.cwd.startsWith(p + '/')) this.cwd = '';
     }
   }
   shmv(a) {
@@ -235,7 +299,8 @@ class GitSim {
     if (!y) this.die('usage: mv source target');
     const s = this.path(x), t = this.path(y);
     if (this.work[s] === undefined) this.die('mv: rename ' + x + ' to ' + y + ': No such file or directory');
-    this.work[t] = this.work[s]; delete this.work[s];
+    const dest = this.isDir(t) ? (t ? t + '/' : '') + s.split('/').pop() : t;
+    this.work[dest] = this.work[s]; delete this.work[s];
   }
 
   /* ---------- core helpers ---------- */
@@ -438,8 +503,8 @@ class GitSim {
       ch.staged.forEach(([k, p]) => { m[p] = m[p] || [' ', ' ']; m[p][0] = k === 'new file' ? 'A' : k === 'deleted' ? 'D' : 'M'; });
       ch.unstaged.forEach(([k, p]) => { m[p] = m[p] || [' ', ' ']; m[p][1] = k === 'deleted' ? 'D' : 'M'; });
       ch.conflicts.forEach(p => { m[p] = ['U', 'U']; });
-      keys(m).sort().forEach(p => this.p(m[p].join('') + ' ' + p));
-      this.collapse(ch.untracked).forEach(p => this.p('?? ' + p));
+      keys(m).sort().forEach(p => this.p(m[p].join('') + ' ' + this.rel(p)));
+      this.collapse(ch.untracked).forEach(p => this.p('?? ' + this.rel(p)));
       return;
     }
     const L = [];
@@ -452,11 +517,11 @@ class GitSim {
       else L.push('You are currently ' + (k === 'revert' ? 'reverting' : 'cherry-picking') + ' commit ' + this.op.src + '.\n  (fix conflicts and run "git ' + k + ' --continue")\n  (use "git ' + k + ' --abort" to cancel)');
     }
     if (!this.headId()) L.push('', 'No commits yet');
-    if (ch.staged.length) { L.push('', 'Changes to be committed:', '  (use "git restore --staged <file>..." to unstage)'); ch.staged.forEach(([k, p]) => L.push('\t' + (k + ':').padEnd(12) + p)); }
-    if (ch.conflicts.length) { L.push('', 'Unmerged paths:', '  (use "git add <file>..." to mark resolution)'); ch.conflicts.forEach(p => L.push('\tboth modified:   ' + p)); }
-    if (ch.unstaged.length) { L.push('', 'Changes not staged for commit:', '  (use "git add <file>..." to update what will be committed)', '  (use "git restore <file>..." to discard changes in working directory)'); ch.unstaged.forEach(([k, p]) => L.push('\t' + (k + ':').padEnd(12) + p)); }
+    if (ch.staged.length) { L.push('', 'Changes to be committed:', '  (use "git restore --staged <file>..." to unstage)'); ch.staged.forEach(([k, p]) => L.push('\t' + (k + ':').padEnd(12) + this.rel(p))); }
+    if (ch.conflicts.length) { L.push('', 'Unmerged paths:', '  (use "git add <file>..." to mark resolution)'); ch.conflicts.forEach(p => L.push('\tboth modified:   ' + this.rel(p))); }
+    if (ch.unstaged.length) { L.push('', 'Changes not staged for commit:', '  (use "git add <file>..." to update what will be committed)', '  (use "git restore <file>..." to discard changes in working directory)'); ch.unstaged.forEach(([k, p]) => L.push('\t' + (k + ':').padEnd(12) + this.rel(p))); }
     const u = this.collapse(ch.untracked);
-    if (u.length) { L.push('', 'Untracked files:', '  (use "git add <file>..." to include in what will be committed)'); u.forEach(p => L.push('\t' + p)); }
+    if (u.length) { L.push('', 'Untracked files:', '  (use "git add <file>..." to include in what will be committed)'); u.forEach(p => L.push('\t' + this.rel(p))); }
     L.push('');
     if (ch.staged.length || ch.conflicts.length) { /* nothing */ L.pop(); }
     else if (ch.unstaged.length) L.push('no changes added to commit (use "git add" and/or "git commit -a")');
@@ -481,8 +546,8 @@ class GitSim {
     if (!paths.length) this.die("Nothing specified, nothing added.\nhint: Maybe you wanted to say 'git add .'?");
     const cs = this.op ? this.op.conflicts : new Set();
     for (const raw of paths) {
-      const p = this.path(raw), all = p === '' || raw === '*';
-      const match = x => all || x === p || x.startsWith(p + '/') || (raw.includes('*') && new RegExp('^' + raw.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*') + '$').test(x));
+      const star = raw === '*', p = this.path(star ? '.' : raw), all = p === '';
+      const match = x => all || x === p || x.startsWith(p + '/') || (!star && raw.includes('*') && new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*') + '$').test(x));
       let hit = false; const ign = [];
       for (const f of keys(this.work)) {
         if (!match(f)) continue;
@@ -989,7 +1054,7 @@ class GitSim {
   pathspec(specs) {
     if (!specs.length) return () => true;
     const ms = specs.map(sp => {
-      const d = sp.replace(/^\.\/?/, '').replace(/\/$/, '');
+      const d = this.path(sp);
       if (!d) return () => true;
       if (/[*?[]/.test(d)) { const re = new RegExp('^' + d.split('').map(ch => ch === '*' ? '.*' : ch === '?' ? '.' : /[.+^${}()|\]\\]/.test(ch) ? '\\' + ch : ch).join('') + '$'); return p => re.test(p); }
       return p => p === d || p.startsWith(d + '/');
@@ -1007,7 +1072,7 @@ class GitSim {
       else pos.push(x);
     }
     if (f.i && !f.ex) this.die('fatal: ls-files -i must be used with either -o or -c, and --exclude-standard (this simulator only reads .gitignore)');
-    const ok = this.pathspec(pos), I = this.index, W = this.work, out = [];
+    const ok = this.pathspec(pos.length ? pos : this.cwd ? ['.'] : []), I = this.index, W = this.work, out = [];
     const cs = this.op ? this.op.conflicts : new Set();
     if (!f.m && !f.d && !f.o) f.c = true;
     if (f.c || f.s) for (const p of keys(I).sort()) {
@@ -1024,7 +1089,8 @@ class GitSim {
       const ig = this.ignored(p);
       if (f.i ? ig : !(f.ex && ig)) out.push(p);
     }
-    out.forEach(l => this.p(l));
+    // Like real Git, paths are shown relative to the current folder.
+    out.forEach(l => { const t = l.lastIndexOf('\t'); this.p(t < 0 ? this.rel(l) : l.slice(0, t + 1) + this.rel(l.slice(t + 1))); });
   }
   lsTree(a) {
     const f = { r: false, d: false, t: false, l: false, name: false }; const pos = [];
