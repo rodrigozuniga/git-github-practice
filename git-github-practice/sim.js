@@ -947,15 +947,30 @@ class GitSim {
     this.die('usage: git stash [push [-m <message>] [-u] | list | show | pop | apply | drop | clear]');
   }
   tag(a) {
-    let ann = false, msg = null, del = false; const pos = [];
+    let ann = false, msg = null, del = false, list = false, lines = 0; const pos = [];
     for (let i = 0; i < a.length; i++) {
       const x = a[i];
       if (x === '-a' || x === '--annotate') ann = true; else if (x === '-m') { msg = a[++i]; ann = true; } else if (x === '-d' || x === '--delete') del = true;
-      else if (x === '-l' || x === '--list' || x === '-n') { /* list */ } else if (x.startsWith('-')) this.die("error: unknown option '" + x + "'");
+      else if (x === '-l' || x === '--list') list = true;
+      else if (/^-n\d*$/.test(x)) { list = true; lines = Number(x.slice(2)) || 1; }
+      else if (x.startsWith('-')) this.die("error: unknown option '" + x + "'");
       else pos.push(x);
     }
     if (del) { for (const n of pos) { if (!this.tags[n]) this.die("error: tag '" + n + "' not found."); this.p("Deleted tag '" + n + "' (was " + this.tags[n].id + ')'); delete this.tags[n]; } return; }
-    if (!pos.length) { keys(this.tags).sort().forEach(t => this.p(t)); return; }
+    if (list || !pos.length) {
+      // Patterns are shell-style globs: * matches anything, ? one character.
+      const pats = pos.map(g => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$'));
+      const names = keys(this.tags).sort().filter(t => !pats.length || pats.some(r => r.test(t)));
+      const w = Math.max(15, ...names.map(t => t.length + 1));
+      for (const t of names) {
+        if (!lines) { this.p(t); continue; }
+        // Annotated tags show their own message; lightweight tags show the commit's.
+        const tg = this.tags[t], text = (tg.annotated && tg.msg != null ? tg.msg : this.C[tg.id].msg) || '';
+        const ls = text.split('\n').slice(0, lines);
+        this.p(t.padEnd(w) + ' ' + ls[0] + ls.slice(1).map(l => '\n' + ' '.repeat(w + 1) + l).join(''));
+      }
+      return;
+    }
     const [n, rev] = pos;
     if (/[\s~^:?*[\\]/.test(n)) this.die("fatal: '" + n + "' is not a valid tag name.");
     if (this.tags[n]) this.die("fatal: tag '" + n + "' already exists");
