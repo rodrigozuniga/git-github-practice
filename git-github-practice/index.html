@@ -51,6 +51,23 @@ a{color:var(--blue)}
 .qkicker{font-size:14px;color:var(--c);font-weight:600}
 .solvedtag{display:none;margin-left:auto;font-size:13px;font-weight:600;color:var(--green);border:1.5px solid var(--green);border-radius:99px;padding:2px 10px;white-space:nowrap}
 .q.solved .solvedtag{display:inline-block}
+.qhead{cursor:pointer}
+.qtitle{flex:1;min-width:0}
+.qtog{flex:none;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;display:grid;place-items:center}
+.qtog:hover{border-color:var(--c)}
+.qtog:focus-visible,.allbtn:focus-visible{outline:3px solid var(--c,currentColor);outline-offset:2px}
+.qtog svg{transition:transform .2s}
+.q.collapsed .qtog svg{transform:rotate(-90deg)}
+.q.collapsed .qbody{display:none}
+.q.collapsed .qhead{margin-bottom:0}
+.q.collapsed{padding-block:16px}
+.q.collapsed h2{font-size:clamp(19px,2vw,24px)}
+.sidebox{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.allbtn{display:inline-flex;align-items:center;gap:7px;font:600 14px Figtree,sans-serif;color:var(--ink);background:var(--bg);border:1.5px solid var(--rule);border-radius:99px;padding:6px 14px;cursor:pointer;min-height:34px}
+.allbtn:hover{border-color:var(--ink)}
+.allbtn svg{transition:transform .2s}
+.allbtn.expand svg{transform:rotate(180deg)}
+@media(prefers-reduced-motion:reduce){.qtog svg,.allbtn svg{transition:none}}
 .learn{display:grid;gap:20px 40px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){.learn{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}}
 .concept p,.concept ul,.concept ol{margin:0 0 10px}
@@ -142,7 +159,8 @@ footer{color:var(--muted);font-size:14px}
   <div class="wrap">
     <div class="titlebar">
       <h1>Git &amp; GitHub, hands-on</h1>
-      <div class="score"><b id="doneN">0</b>of 14 exercises solved</div>
+      <div class="sidebox"><div class="score"><b id="doneN">0</b>of 14 exercises solved</div>
+      <button class="allbtn" id="allTog" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 10l5-5 5 5M7 19l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Collapse all exercises</span></button></div>
     </div>
     <p class="lede">Fourteen exercises, from your first commit to pull requests and forks. Each one explains the idea, then gives you a live terminal and a commit graph that redraws as you type. Hints and solutions stay folded until you open them.</p>
     <div class="mapwrap"><svg id="map" role="img" aria-label="Course map: 14 exercises grouped into Basics, Branching, Undo and stash, GitHub, and Advanced"></svg></div>
@@ -190,7 +208,9 @@ main.innerHTML = Q.map((q, i) => {
   const hints = q.hints.map((h, k) => '<details class="fold"><summary>Hint ' + (k + 1) + '</summary><div class="body">' + h + '</div></details>').join('');
   return '<section class="q band" id="q' + n + '" style="--c:' + col + '">' +
   '<div class="wrap">' +
-  '<div class="qhead"><div class="qnum">' + n + '</div><div><div class="qkicker">' + esc(q.group) + '</div><h2>' + esc(q.title) + '</h2></div><span class="solvedtag">Solved</span></div>' +
+  '<div class="qhead"><div class="qnum">' + n + '</div><div class="qtitle"><div class="qkicker">' + esc(q.group) + '</div><h2>' + esc(q.title) + '</h2></div><span class="solvedtag">Solved</span>' +
+  '<button class="qtog" type="button" aria-expanded="true" aria-controls="qb' + n + '" aria-label="Collapse exercise ' + n + '"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>' +
+  '<div class="qbody" id="qb' + n + '">' +
   '<div class="learn"><div class="concept"><h3>The concept</h3>' + q.concept + '</div>' +
   '<div class="sample"><h4>Sample commands</h4><pre>' + codeHTML(q.sample) + '</pre><div class="tip">Click a line to paste it into the terminal below.</div></div></div>' +
   '<div class="task"><h3>Question ' + n + ': your task</h3>' + q.task + '</div>' +
@@ -211,8 +231,43 @@ main.innerHTML = Q.map((q, i) => {
     '<pre>bash practice.sh setup ' + n + '\ncd ~/git-practice/q' + n + '\n# ...do the task with real git...\nbash practice.sh check ' + n + '</pre>' +
     '<details><summary>What the setup script runs</summary><pre>' + esc(q.real.setup) + '</pre></details>' +
   '</div></details>' +
-  '</div></section>';
+  '</div></div></section>';
 }).join('');
+
+/* ---------- collapse / expand an exercise ---------- */
+let collapsed = new Set();
+try { collapsed = new Set(JSON.parse(localStorage.getItem('git-lab-collapsed') || '[]')); } catch (e) {}
+function setCollapsed(sec, on) {
+  const n = +sec.id.slice(1), btn = sec.querySelector('.qtog');
+  sec.classList.toggle('collapsed', on);
+  btn.setAttribute('aria-expanded', String(!on));
+  btn.setAttribute('aria-label', (on ? 'Expand' : 'Collapse') + ' exercise ' + n);
+  if (on) collapsed.add(Q[n - 1].id); else collapsed.delete(Q[n - 1].id);
+  try { localStorage.setItem('git-lab-collapsed', JSON.stringify([...collapsed])); } catch (e) {}
+  if (!on) { const scr = sec.querySelector('.screen'); if (scr) scr.scrollTop = scr.scrollHeight; }
+  syncAll();
+}
+// One button collapses every exercise, or expands them all once they are all collapsed.
+const allTog = document.getElementById('allTog');
+function syncAll() {
+  const all = [...document.querySelectorAll('.q')].every(s => s.classList.contains('collapsed'));
+  allTog.classList.toggle('expand', all);
+  allTog.querySelector('span').textContent = (all ? 'Expand' : 'Collapse') + ' all exercises';
+}
+allTog.addEventListener('click', () => {
+  const expand = allTog.classList.contains('expand');
+  document.querySelectorAll('.q').forEach(s => setCollapsed(s, !expand));
+});
+document.querySelectorAll('.q').forEach((sec, i) => {
+  if (collapsed.has(Q[i].id)) setCollapsed(sec, true);
+  sec.querySelector('.qhead').addEventListener('click', () => {
+    if (window.getSelection().toString()) return;
+    const was = sec.classList.contains('collapsed');
+    setCollapsed(sec, !was);
+    if (!was && sec.getBoundingClientRect().top < 0) sec.scrollIntoView();
+  });
+});
+syncAll();
 
 /* ---------- labs ---------- */
 const labs = [];
@@ -451,7 +506,7 @@ function drawMap() {
   map.setAttribute('viewBox', '0 0 ' + W + ' ' + Hh);
   map.innerHTML = paths + gl + st;
   map.querySelectorAll('.st').forEach(g => {
-    const go = () => document.getElementById('q' + g.dataset.n).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const go = () => { const sec = document.getElementById('q' + g.dataset.n); setCollapsed(sec, false); sec.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
     g.addEventListener('click', go); g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
   });
 }
