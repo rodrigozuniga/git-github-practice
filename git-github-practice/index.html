@@ -153,6 +153,49 @@ a{color:var(--blue)}
 .realbox details summary{cursor:pointer;color:var(--muted);font-size:14px;margin-bottom:8px}
 footer{color:var(--muted);font-size:14px}
 @media(prefers-reduced-motion:no-preference){.qnum{transition:background .3s}}
+/* ---------- cheat sheet ---------- */
+.cs{border-bottom:1px solid var(--rule);background:var(--panel)}
+.cshead{display:flex;align-items:center;gap:16px;cursor:pointer}
+.cshead .qtog{--c:var(--ink);margin-left:auto}
+.csicon{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--term);color:var(--tgreen);font:700 19px var(--mono)}
+.cssub{color:var(--muted);font-size:15px;margin:2px 0 0}
+.cs.collapsed .csbody{display:none}
+.cs.collapsed{padding-block:18px}
+.cs.collapsed .qtog svg{transform:rotate(-90deg)}
+.csbody{margin-top:22px}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:center;gap:0 6px;margin-bottom:26px}
+.fbox{border-radius:12px;padding:12px 14px;text-align:center;font-weight:800;font-size:15px;line-height:1.25;border:2px solid var(--fc);background:var(--bg)}
+.fbox small{display:block;font-weight:500;color:var(--muted);font-size:12.5px;margin-top:2px}
+.farrow{display:grid;gap:4px;justify-items:center;font:12.5px/1.3 var(--mono);padding:0 4px;min-width:150px}
+.farrow .fwd{color:var(--ink);font-weight:600}
+.farrow .bwd{color:var(--muted)}
+.farrow .ln2{width:100%;height:2px;background:var(--rule);position:relative}
+.farrow .ln2::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left:7px solid var(--muted);border-right:0}
+@media(max-width:900px){.flow{grid-template-columns:1fr;gap:4px}.farrow{min-width:0;padding:4px 0}.farrow .ln2{width:2px;height:18px}.farrow .ln2::after{right:-4px;top:auto;bottom:-1px;border:5px solid transparent;border-top:7px solid var(--muted);border-bottom:0}}
+.csgrid{columns:3 340px;column-gap:16px}
+.card{break-inside:avoid;margin-bottom:16px;background:var(--bg);border:1px solid var(--rule);border-top:5px solid var(--c);border-radius:12px;padding:14px 16px 10px}
+.card h3{display:flex;align-items:center;gap:8px;font-size:17px;margin:0 0 8px}
+.card h3 .dot{width:11px;height:11px;border-radius:50%;background:var(--c)}
+.card h3 small{margin-left:auto;font-weight:600;font-size:12.5px;color:var(--c)}
+.crow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:7px 0;border-top:1px solid var(--rule)}
+.crow:first-of-type{border-top:0}
+.cmds{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;font:13.5px/1.5 var(--mono)}
+.cmdbtn{font:inherit;color:var(--ink);background:none;border:0;padding:1px 4px;margin:0 -4px;border-radius:5px;cursor:copy;text-align:left}
+.cmdbtn:hover{background:var(--panel2)}
+.cmdbtn:focus-visible{outline:2px solid var(--c);outline-offset:1px}
+.cmdbtn.copied{background:color-mix(in srgb,var(--c) 22%,transparent)}
+.sep{color:var(--muted);padding:0 6px}
+.k-tool{color:var(--muted)}
+.k-sub{color:var(--c);font-weight:700}
+.k-flag{color:light-dark(#46628f,#a9c1ea)}
+.k-ph{color:var(--muted);font-style:italic}
+.k-str{color:light-dark(#0a7a3c,#86e0a8)}
+.k-op{color:var(--muted)}
+.cdesc{grid-column:1;color:var(--muted);font-size:14px;line-height:1.4}
+.qrefs{grid-column:2;grid-row:1/span 2;display:flex;gap:4px;align-self:start}
+.qref{font:700 12px Figtree,sans-serif;color:var(--c);border:1.5px solid var(--c);background:none;border-radius:99px;padding:1px 7px;cursor:pointer;white-space:nowrap}
+.qref:hover{background:var(--c);color:var(--bg)}
+.cstip{color:var(--muted);font-size:13.5px;margin:14px 0 0}
 </style>
 
 <header class="band top">
@@ -166,10 +209,33 @@ footer{color:var(--muted);font-size:14px}
     <div class="mapwrap"><svg id="map" role="img" aria-label="Course map: 20 exercises grouped into Basics, Branching, Undo and stash, GitHub, Advanced, Toolbox, and From scratch"></svg></div>
     <div class="meta">
       <span>The terminals are simulated. Nothing touches your files or your GitHub account.</span>
-      <details><summary>Terminal cheat sheet</summary><pre class="cheat" id="cheat"></pre></details>
+      <details><summary>Commands the simulator understands</summary><pre class="cheat" id="cheat"></pre></details>
     </div>
   </div>
 </header>
+
+<section class="band cs" id="cheatsheet" aria-labelledby="csTitle">
+  <div class="wrap">
+    <div class="cshead">
+      <div class="csicon" aria-hidden="true">$_</div>
+      <div><h2 id="csTitle">Cheat sheet</h2><p class="cssub">Every command from the 20 exercises on one page. Click a command to copy it, or a <b>Q</b> number to jump to its exercise.</p></div>
+      <button class="qtog" id="csTog" type="button" aria-expanded="true" aria-controls="csBody" aria-label="Collapse the cheat sheet"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+    <div class="csbody" id="csBody">
+      <div class="flow" aria-label="How changes move between the four places Git keeps them">
+        <div class="fbox" style="--fc:var(--red)">Working directory<small>the files you edit</small></div>
+        <div class="farrow"><span class="fwd">git add</span><span class="ln2"></span><span class="bwd">git restore --staged</span></div>
+        <div class="fbox" style="--fc:var(--amber)">Staging area<small>the next commit</small></div>
+        <div class="farrow"><span class="fwd">git commit</span><span class="ln2"></span><span class="bwd">git reset --soft HEAD~1</span></div>
+        <div class="fbox" style="--fc:var(--blue)">Local repository<small>your commits</small></div>
+        <div class="farrow"><span class="fwd">git push</span><span class="ln2"></span><span class="bwd">git fetch / git pull</span></div>
+        <div class="fbox" style="--fc:var(--green)">GitHub<small>the remote, origin</small></div>
+      </div>
+      <div class="csgrid" id="csGrid"></div>
+      <p class="cstip"><span class="k-flag">-flags</span> &nbsp;·&nbsp; <span class="k-ph">&lt;placeholders&gt;</span> are yours to fill in &nbsp;·&nbsp; <span class="k-str">"strings"</span> &nbsp;·&nbsp; the dot <span class="sep">·</span> separates related commands.</p>
+    </div>
+  </div>
+</section>
 
 <main id="qs"></main>
 
@@ -268,6 +334,112 @@ document.querySelectorAll('.q').forEach((sec, i) => {
   });
 });
 syncAll();
+
+
+/* ---------- cheat sheet ---------- */
+const CHEAT = [
+  ['Set up & get help', '--cyan', [
+    ['git help <command> · git <command> -h', 'full manual · quick list of flags', [15]],
+    ['git help -g · git help --all', 'concept guides · every command', [15]],
+    ['git config --global user.name "Your Name"', 'who you are, for every repository (same for user.email)', [15]],
+    ['git config user.email "you@work.example"', 'this repository only; overrides the global value', [15]],
+    ['git config --list --show-origin', 'every setting, and the file it comes from', [15]],
+    ['git config --global alias.st status', 'shortcut: now git st runs git status', [15]]]],
+  ['Save changes', '--red', [
+    ['git init · git init <folder>', 'start a repository here · in a new folder', [1, 19]],
+    ['git status · git status -s', 'what changed and what is staged · short form', [1]],
+    ['git add <file> · git add .', 'stage one file · everything in this folder', [1]],
+    ['git add -n .', 'dry run: show what would be staged', [16]],
+    ['git diff · git diff --staged', 'changes not staged yet · what the next commit records', [2]],
+    ['git commit -m "message"', 'save the staged changes as a snapshot', [1]],
+    ['git commit -am "message" · git commit <file> -m "message"', 'all tracked changes · only this file', [16]],
+    ['echo "*.log" >> .gitignore · git rm --cached <file>', 'never track these · stop tracking, keep the file', [4]]]],
+  ['Look around', '--cyan', [
+    ['git log --oneline --graph --all', 'the history of every branch, as a graph', [3]],
+    ['git show <commit> · git show main:<file>', 'one commit and its diff · a file as it is on a branch', [3, 17]],
+    ['git blame <file>', 'who last changed each line, and in which commit', [18]],
+    ['git diff main <branch> --name-only', 'files that differ between two branches', [18]],
+    ['git ls-files · git ls-tree -l main', 'tracked files · files on a branch, with sizes', [18]],
+    ['git symbolic-ref --short HEAD', 'the branch you are on', [18]],
+    ['git tag -a v1.0 -m "message" · git tag -n', 'tag a release · list tags with messages', [3]]]],
+  ['Branch & merge', '--blue', [
+    ['git branch · git branch -a', 'local branches · plus remote-tracking ones', [5, 18]],
+    ['git switch -c <branch>', 'create a branch and switch to it (same as git checkout -b)', [5]],
+    ['git switch <branch>', 'move to another branch', [5]],
+    ['git branch -M main', 'rename the current branch', [19]],
+    ['git merge <branch>', 'bring another branch into this one', [6]],
+    ['git add <file> && git commit · git merge --abort', 'finish after fixing a conflict · give up the merge', [7]],
+    ['git branch -d <branch>', 'delete a branch that is merged', [5]]]],
+  ['Undo & stash', '--amber', [
+    ['git restore <file>', 'throw away your edits to a file', [2]],
+    ['git restore --staged <file> · git reset HEAD <file>', 'unstage a file, keep the edits', [2, 16]],
+    ['git reset', 'unstage everything', [16]],
+    ['git commit --amend -m "message"', 'redo the last commit (local only)', [8]],
+    ['git reset --soft HEAD~1 · git reset --hard HEAD~1', 'uncommit, keep it staged · delete the last commit entirely', [8, 17]],
+    ['git revert <commit>', 'add a commit that undoes another; safe once pushed', [8]],
+    ['git stash -m "note" · git stash list · git stash pop', 'park unfinished work · list it · bring it back', [9]],
+    ['git mv <old> <new> · git rm <file>', 'rename · delete, with the change already staged', [17]]]],
+  ['Remotes & GitHub', '--green', [
+    ['git remote add origin <url> · git remote -v', 'connect a GitHub repository · show the URLs', [10, 18]],
+    ['git push -u origin main', 'first push; sets the upstream for later push and pull', [10, 19]],
+    ['git push · git pull', 'send your commits · get and merge new ones', [11]],
+    ['git fetch · git pull --rebase', 'download without merging · put your commits on top', [11]],
+    ['git clone <url>', 'copy a repository to your computer', [14]],
+    ['git push origin --delete <branch>', 'delete a branch on GitHub', [12]]]],
+  ['Rewrite history', '--purple', [
+    ['git rebase main', 'replay your branch on top of the latest main', [13]],
+    ['git rebase --continue · git rebase --abort', 'go on after fixing a conflict · give up', [13]],
+    ['git cherry-pick <commit>', 'copy one commit onto this branch', [13]],
+    ['git remote add upstream <url>', 'the original repository of your fork', [14]],
+    ['git fetch upstream && git merge upstream/main', 'bring the original\'s new commits into your fork', [14]]]],
+  ['GitHub CLI', '--pink', [
+    ['gh --help · gh --version', 'commands · installed version', [20]],
+    ['gh repo create <name> --public', 'a new repository on GitHub (or --private)', [20]],
+    ['gh repo clone <owner>/<repo>', 'clone by name, no URL needed', [20]],
+    ['gh issue list · gh issue create --title "title"', 'open issues · report a new one', [12, 20]],
+    ['gh pr create --title "title" --body "Closes #1"', 'open a pull request for the current branch', [12, 20]],
+    ['gh pr status · gh pr merge --squash --delete-branch', 'your pull requests · merge as one commit and clean up', [12, 20]],
+    ['gh browse', 'open the repository in your browser', [20]]]]
+];
+// Colour one command: the tool is dimmed, the subcommand gets the card colour, flags,
+// <placeholders> and "strings" each have their own style.
+function cmdHTML(cmd) {
+  const toks = cmd.match(/"[^"]*"|'[^']*'|\S+/g) || [];
+  let pos = 0, tool = null;
+  return toks.map(t => {
+    if (t === '&&' || t === '>>' || t === '>') { pos = 0; tool = null; return '<span class="k-op">' + esc(t) + '</span>'; }
+    if (pos === 0) { pos++; tool = t; return '<span class="' + (t === 'git' || t === 'gh' ? 'k-tool' : 'k-sub') + '">' + esc(t) + '</span>'; }
+    pos++;
+    if (/^["']/.test(t)) return '<span class="k-str">' + esc(t) + '</span>';
+    if (/^</.test(t) || /^<.*>$/.test(t)) return '<span class="k-ph">' + esc(t) + '</span>';
+    if (/^-/.test(t)) return '<span class="k-flag">' + esc(t) + '</span>';
+    if ((tool === 'git' && pos === 2) || (tool === 'gh' && (pos === 2 || pos === 3))) return '<span class="k-sub">' + esc(t) + '</span>';
+    return esc(t).replace(/(&lt;[^&]*&gt;)/g, '<span class="k-ph">$1</span>');
+  }).join(' ');
+}
+document.getElementById('csGrid').innerHTML = CHEAT.map(([title, col, rows]) =>
+  '<div class="card" style="--c:' + css(col) + '"><h3><span class="dot"></span>' + esc(title) + '</h3>' +
+  rows.map(([cmds, desc, qs]) => '<div class="crow"><div class="cmds">' +
+    cmds.split(' · ').map(c => '<button type="button" class="cmdbtn" data-copy="' + esc(c) + '" title="Copy">' + cmdHTML(c) + '</button>').join('<span class="sep" aria-hidden="true">·</span>') +
+    '</div><div class="qrefs">' + qs.map(n => '<button type="button" class="qref" data-q="' + n + '" aria-label="Go to exercise ' + n + '">Q' + n + '</button>').join('') + '</div>' +
+    '<div class="cdesc">' + esc(desc) + '</div></div>').join('') + '</div>').join('');
+document.getElementById('csGrid').addEventListener('click', e => {
+  const b = e.target.closest('.cmdbtn'), q = e.target.closest('.qref');
+  if (b) {
+    const done = () => { b.classList.add('copied'); b.title = 'Copied'; setTimeout(() => { b.classList.remove('copied'); b.title = 'Copy'; }, 900); };
+    if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, done); else done();
+  }
+  if (q) { const sec = document.getElementById('q' + q.dataset.q); setCollapsed(sec, false); sec.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
+});
+const cs = document.getElementById('cheatsheet'), csTog = document.getElementById('csTog');
+function setCheat(on) {
+  cs.classList.toggle('collapsed', on);
+  csTog.setAttribute('aria-expanded', String(!on));
+  csTog.setAttribute('aria-label', (on ? 'Expand' : 'Collapse') + ' the cheat sheet');
+  try { localStorage.setItem('git-lab-cheat-collapsed', on ? '1' : ''); } catch (e) {}
+}
+try { if (localStorage.getItem('git-lab-cheat-collapsed') === '1') setCheat(true); } catch (e) {}
+cs.querySelector('.cshead').addEventListener('click', () => { if (!window.getSelection().toString()) setCheat(!cs.classList.contains('collapsed')); });
 
 /* ---------- labs ---------- */
 const labs = [];
