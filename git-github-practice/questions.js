@@ -1028,6 +1028,482 @@ t "Your fork is updated" 'git fetch -q origin && [ "$(git rev-parse main)" = "$(
   }
 });
 
+/* ═══════════════ Toolbox ═══════════════ */
+H.ran = (s, re) => (s.hist || []).some(l => re.test(l));
+H.ans = s => String(s.work['answers.txt'] || '').split('\n').map(l => l.trim().toLowerCase()).filter(Boolean);
+
+/* 15 ─────────────────────────────────────────────── */
+Q.push({
+  id: 'help-config', group: 'Toolbox', station: 'Help & config',
+  title: 'Getting help, configuring Git and creating aliases',
+  concept: `
+<p><b>Help is built in.</b> Every command documents itself:</p>
+<ul><li><code>git commit -h</code> prints a quick list of the command's flags, right in the terminal.</li>
+<li><code>git help commit</code> or <code>git commit --help</code> opens the full manual page.</li>
+<li><code>git help -g</code> lists the concept guides (glossary, workflows, revisions…), and <code>git help --all</code> lists every command.</li></ul>
+<p><b>Configuration lives at two levels you use every day.</b> <code>--global</code> settings are stored in <code>~/.gitconfig</code> and apply to all your repositories. Settings without <code>--global</code> are stored in the repository's <code>.git/config</code> and apply only to that project, where they <b>override</b> the global value. A common use: your personal email globally, your work email in work repositories.</p>
+<p><code>git config --list</code> shows everything that applies (add <code>--show-origin</code> to see which file each value comes from).</p>
+<p><b>Aliases</b> are your own shortcuts: <code>git config --global alias.st status</code> makes <code>git st</code> run <code>git status</code>. An alias that starts with <code>!</code> runs a shell command, so it can chain several commands. The words you type after it are added at the end, so with <code>alias.ac '!git add -A && git commit -m'</code>, typing <code>git ac "msg"</code> runs <code>git add -A && git commit -m "msg"</code>.</p>`,
+  sample: `git commit -h                          # quick list of flags
+git help commit                        # full manual (same as: git commit --help)
+git help -g                            # concept guides
+git help --all                         # every command
+git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+git config user.email "you@work.example"    # this repository only
+git config user.email                       # which value applies here?
+git config --list --show-origin
+git config --global alias.br branch
+git config --global alias.ac '!git add -A && git commit -m'`,
+  task: `
+<p>You just got a new laptop and joined the <code>team-site</code> project. Git doesn't know who you are yet, and there are uncommitted changes waiting.</p>
+<ol><li>Look up the flags of <code>git commit</code> with <code>git commit -h</code> (or <code>git help commit</code>).</li>
+<li>Set your <b>global</b> identity: name <code>Ada Lovelace</code>, email <code>ada@example.com</code>.</li>
+<li>This is a work project: set <code>user.email</code> to <code>ada@work.example</code> <b>for this repository only</b>.</li>
+<li>Create three global aliases: <code>br</code> for <code>branch</code>, <code>st</code> for <code>status</code>, and <code>ac</code> for <code>!git add -A && git commit -m</code>.</li>
+<li>Commit all the changes in one go with your new alias: <code>git ac "Update homepage"</code>.</li></ol>
+<p><small>Then run <code>git config --list --show-origin</code> and <code>git log</code> to see which email was used.</small></p>`,
+  setup(s) {
+    s.script(String.raw`git init
+echo "<h1>Team site</h1>" > index.html
+echo "body { margin: 0 }" > style.css
+git add . && git commit -m "Create team site"
+echo "<h1>Team site</h1><p>Welcome!</p>" > index.html
+echo "<h1>About us</h1>" > about.html`);
+  },
+  checks: [
+    ['Looked up the commit flags (git commit -h or git help commit)', s => H.ran(s, /^git\s+(commit\s+(-h|--help)\b|help\s+commit\b)/)],
+    ['Global name is Ada Lovelace and global email is ada@example.com', s => s.gcfg['user.name'] === 'Ada Lovelace' && s.gcfg['user.email'] === 'ada@example.com'],
+    ['This repository uses ada@work.example (local setting)', s => s.cfg['user.email'] === 'ada@work.example'],
+    ['Global aliases br and st exist', s => s.gcfg['alias.br'] === 'branch' && s.gcfg['alias.st'] === 'status'],
+    ['Global alias ac runs git add -A && git commit -m', s => /^!\s*git add -A\s*&&\s*git commit -m\s*$/.test(s.gcfg['alias.ac'] || '')],
+    ['"Update homepage" was committed with the alias, as Ada <ada@work.example>', s => { const c = s.C[s.headId()]; return H.ran(s, /^git\s+ac\s/) && !!c && c.msg === 'Update homepage' && c.author === 'Ada Lovelace' && c.email === 'ada@work.example'; }],
+    ['Everything is committed, including about.html', s => H.clean(s) && H.tree(s)['about.html'] !== undefined]
+  ],
+  hints: [
+    'Global settings need <code>--global</code>: <code>git config --global user.name "Ada Lovelace"</code>. Quote values that contain spaces.',
+    'For this repository only, leave out <code>--global</code>: <code>git config user.email ada@work.example</code>. Check with <code>git config user.email</code>, then with <code>git config --global user.email</code>.',
+    'Wrap the shell alias in single quotes so <code>&amp;&amp;</code> becomes part of the value: <code>git config --global alias.ac \'!git add -A &amp;&amp; git commit -m\'</code>. If you get the order wrong, set it again: a later value replaces the earlier one.'
+  ],
+  solution: String.raw`git commit -h
+git config --global user.name "Ada Lovelace"
+git config --global user.email ada@example.com
+git config user.email ada@work.example
+git config --global alias.br branch
+git config --global alias.st status
+git config --global alias.ac '!git add -A && git commit -m'
+git ac "Update homepage"
+git config --list --show-origin
+git log -n 1`,
+  explain: 'The commit shows <code>Ada Lovelace &lt;ada@work.example&gt;</code>: the name comes from the global file, and the email from the repository, because a local value wins over a global one. <code>git help ac</code> tells you what an alias expands to.',
+  realNote: 'Runs on your real Git configuration. <b>Use your own name and email</b> for the global identity instead of Ada\'s, so you don\'t overwrite who you are in every repository. The local work email and the aliases are harmless to keep (remove an alias with <code>git config --global --unset alias.ac</code>).',
+  real: {
+    setup: String.raw`newdir q15 && git init -q -b main
+printf '<h1>Team site</h1>\n' > index.html; printf 'body { margin: 0 }\n' > style.css
+git add -A && git -c user.name=Sam -c user.email=sam@example.com commit -q -m "Create team site"
+printf '<h1>Team site</h1><p>Welcome!</p>\n' > index.html; printf '<h1>About us</h1>\n' > about.html`,
+    check: String.raw`t "Global user.name and user.email are set" '[ -n "$(git config --global user.name)" ] && [ -n "$(git config --global user.email)" ]'
+t "This repository has its own user.email, different from the global one" 'L=$(git config --local user.email) && [ -n "$L" ] && [ "$L" != "$(git config --global user.email)" ]'
+t "Global aliases br and st" '[ "$(git config --global alias.br)" = branch ] && [ "$(git config --global alias.st)" = status ]'
+t "Global alias ac" 'git config --global alias.ac | grep -Eq "^!git add -A && git commit -m *$"'
+t "Last commit is Update homepage, with the local email" '[ "$(git log -1 --format=%s)" = "Update homepage" ] && [ "$(git log -1 --format=%ae)" = "$(git config --local user.email)" ]'
+t "Everything committed, including about.html" '[ -z "$(git status --porcelain)" ] && git cat-file -e HEAD:about.html'`
+  }
+});
+
+/* 16 ─────────────────────────────────────────────── */
+Q.push({
+  id: 'precise-staging', group: 'Toolbox', station: 'Precise staging',
+  title: 'Staging with precision: dry runs, unstaging and partial commits',
+  concept: `
+<p>The staging area lets you decide exactly what goes into each commit. A few tools make that precise:</p>
+<ul><li><code>git add -n .</code> (<code>--dry-run</code>) <b>previews</b> what <code>git add</code> would stage, without staging anything.</li>
+<li>Three ways to <b>unstage</b>, keeping your edits in the files: <code>git restore --staged &lt;file&gt;</code> (the modern way), <code>git reset HEAD &lt;file&gt;</code> (the classic way), and plain <code>git reset</code> to unstage <b>everything</b>.</li>
+<li><code>git diff</code> shows what you changed but haven't staged. <code>git diff --staged</code> shows what is staged, compared with the last commit: that is what <code>git commit</code> will record.</li>
+<li><code>git commit &lt;file&gt; -m "…"</code> commits <b>only that file</b>, exactly as it is on disk, and leaves everything else staged or unstaged as it was.</li>
+<li><code>git commit -am "…"</code> stages and commits every change to <b>tracked</b> files. New, untracked files are never included.</li></ul>`,
+  sample: `git add -n .                       # what would be staged?
+git add .
+git diff --staged                  # what will be committed
+git restore --staged notes.txt     # unstage one file
+git reset HEAD notes.txt           # same thing, classic form
+git reset                          # unstage everything
+git diff                           # changed but not staged
+git commit app.js -m "Fix bug"     # commit just this file
+git commit -am "Commit all tracked changes"`,
+  task: `
+<p>In <code>shop</code> you fixed a bug in <code>app.js</code>, tweaked <code>style.css</code>, and wrote yourself <code>notes.txt</code>, which must <b>never</b> be committed.</p>
+<ol><li>Preview what <code>git add .</code> would stage with a dry run.</li>
+<li>Stage everything with <code>git add .</code>, then unstage <code>notes.txt</code> with <code>git reset HEAD notes.txt</code>.</li>
+<li>Commit <b>only</b> <code>app.js</code> with <code>git commit app.js -m "Fix login bug"</code>.</li>
+<li>Unstage everything that's left with <code>git reset</code>, and look at <code>git diff</code>.</li>
+<li>Commit the remaining change to tracked files with <code>git commit -am "Tweak styles"</code>.</li></ol>
+<p><small>At the end, <code>notes.txt</code> should be the only file Git reports, as untracked.</small></p>`,
+  setup(s) {
+    s.script(String.raw`git init
+echo "function login() { return false }" > app.js
+echo "body { color: black }" > style.css
+echo "# Shop" > README.md
+git add . && git commit -m "Create shop"
+echo "function login() { return true }" > app.js
+echo "body { color: #222 }" > style.css
+echo "remember: ask Ana about prices" > notes.txt`);
+  },
+  checks: [
+    ['Previewed with git add -n (or --dry-run)', s => H.ran(s, /^git\s+add\s+(.*\s)?(-n|--dry-run)\b/)],
+    ['Unstaged notes.txt (git reset HEAD notes.txt or git restore --staged)', s => H.ran(s, /^git\s+(reset\s+(HEAD\s+)?(--\s+)?notes\.txt|restore\s+(--staged|-S)\s+notes\.txt)\b/)],
+    ['"Fix login bug" changes only app.js', s => { const c = H.hist(s).find(c => c.msg === 'Fix login bug'); return !!c && H.changed(s, c.id).join() === 'app.js'; }],
+    ['"Tweak styles" is the latest commit and changes only style.css', s => { const c = s.C[s.headId()]; return !!c && c.msg === 'Tweak styles' && H.changed(s, c.id).join() === 'style.css'; }],
+    ['notes.txt is untracked and nothing else is pending', s => { const c = s.changes(); return s.work['notes.txt'] !== undefined && s.index['notes.txt'] === undefined && H.tree(s)['notes.txt'] === undefined && !c.staged.length && !c.unstaged.length && c.untracked.join() === 'notes.txt'; }]
+  ],
+  hints: [
+    '<code>git add -n .</code> lists lines like <code>add \'app.js\'</code> and changes nothing. Check with <code>git status</code>.',
+    'After <code>git add .</code>, <code>git status</code> lists all three files under "Changes to be committed". <code>git reset HEAD notes.txt</code> moves notes.txt back to "Untracked files".',
+    'With a file name, <code>git commit app.js -m "Fix login bug"</code> ignores whatever else is staged. Afterwards <code>git status</code> still shows style.css as staged; <code>git reset</code> unstages it, then <code>git commit -am</code> commits it because it is tracked.'
+  ],
+  solution: String.raw`git add -n .
+git add .
+git reset HEAD notes.txt
+git commit app.js -m "Fix login bug"
+git status
+git reset
+git diff
+git commit -am "Tweak styles"
+git status`,
+  explain: '<code>git commit -am</code> skipped notes.txt because it was never tracked. To keep it from showing up at all, you could add it to <code>.gitignore</code> (question 4).',
+  real: {
+    setup: String.raw`newdir q16 && newrepo
+printf 'function login() { return false }\n' > app.js; printf 'body { color: black }\n' > style.css; printf '# Shop\n' > README.md; cm "Create shop"
+printf 'function login() { return true }\n' > app.js; printf 'body { color: #222 }\n' > style.css; printf 'remember: ask Ana about prices\n' > notes.txt`,
+    check: String.raw`t '"Fix login bug" changes only app.js' 'C=$(git log --format=%H --grep="^Fix login bug$" -n1) && [ -n "$C" ] && [ "$(git diff-tree --no-commit-id --name-only -r $C)" = app.js ]'
+t '"Tweak styles" is the latest commit and changes only style.css' '[ "$(git log -1 --format=%s)" = "Tweak styles" ] && [ "$(git diff-tree --no-commit-id --name-only -r HEAD)" = style.css ]'
+t "notes.txt is untracked and nothing else is pending" '[ "$(git status --porcelain)" = "?? notes.txt" ]'`
+  }
+});
+
+/* 17 ─────────────────────────────────────────────── */
+Q.push({
+  id: 'rewind-rename', group: 'Toolbox', station: 'Rewind & rename',
+  title: 'Rewinding commits, renaming and removing files',
+  concept: `
+<p><code>git reset</code> moves your branch back to an earlier commit. The mode decides what happens to the changes in the commits you leave behind:</p>
+<ul><li><code>git reset --soft HEAD~1</code>: <b>uncommit</b>. The last commit disappears, but its changes stay <b>staged</b>, ready to commit again (with a better message, or split up).</li>
+<li><code>git reset HEAD~1</code> (<code>--mixed</code>, the default): the changes stay in your files but are unstaged.</li>
+<li><code>git reset --hard HEAD~1</code>: <b>discard</b> the commit and all its changes completely. Use with care.</li></ul>
+<p>Only rewind commits you haven't pushed. For shared history, use <code>git revert</code> (question 8).</p>
+<p>To rename or delete tracked files, let Git do it so the change is staged in one step: <code>git mv old new</code> renames, and <code>git rm file</code> deletes the file and stages the deletion (<code>git rm --cached</code> keeps the file on disk and only stops tracking it). <code>git show</code> displays a commit (or a tag, or a file at a commit) with its changes.</p>`,
+  sample: `git log --oneline
+git reset --soft HEAD~1      # uncommit, keep changes staged
+git reset --hard HEAD~1      # throw the last commit away
+git mv about.htm about.html  # rename and stage it
+git rm old-logo.png          # delete and stage it
+git show                     # the latest commit and its diff
+git show HEAD~1:index.html   # a file as it was one commit ago`,
+  task: `
+<p>The history of your website needs a cleanup before you push it.</p>
+<ol><li>The latest commit, <code>WIP: debug logging</code>, should never have happened. Discard it and its <code>debug.js</code> completely.</li>
+<li>The commit before it is called <code>Add contact form</code>, but it adds a whole page. Use <code>git reset --soft HEAD~1</code> to uncommit it, then commit the same changes again as <code>Add contact page</code>.</li>
+<li>Rename <code>about.htm</code> to <code>about.html</code> with <code>git mv</code>, delete <code>old-logo.png</code> with <code>git rm</code>, and commit as <code>Rename about page and remove old logo</code>.</li>
+<li>Look at your last commit with <code>git show</code>.</li></ol>`,
+  setup(s) {
+    s.script(String.raw`git init
+echo "<h1>Home</h1>" > index.html
+echo "<h1>About</h1>" > about.htm
+echo "PNG-old-logo" > old-logo.png
+git add . && git commit -m "Create site"
+echo "<form>Contact us</form>" > contact.html
+git add . && git commit -m "Add contact form"
+echo "console.log('debug')" > debug.js
+git add . && git commit -m "WIP: debug logging"`);
+  },
+  checks: [
+    ['"WIP: debug logging" is gone and debug.js no longer exists', s => !H.msgs(s).includes('WIP: debug logging') && s.work['debug.js'] === undefined],
+    ['Used git reset --soft', s => H.ran(s, /^git\s+reset\s+(.*\s)?--soft\b/)],
+    ['History is Create site → Add contact page → Rename about page and remove old logo', s => H.msgs(s).join('|') === 'Rename about page and remove old logo|Add contact page|Create site'],
+    ['"Add contact page" adds contact.html', s => { const c = H.hist(s).find(c => c.msg === 'Add contact page'); return !!c && H.changed(s, c.id).join() === 'contact.html'; }],
+    ['about.html replaces about.htm, and old-logo.png is gone', s => { const T = H.tree(s); return T['about.html'] === '<h1>About</h1>\n' && T['about.htm'] === undefined && T['old-logo.png'] === undefined; }],
+    ['Working tree is clean', s => H.clean(s)]
+  ],
+  hints: [
+    '<code>git reset --hard HEAD~1</code> moves main back one commit and makes your files match it, so <code>debug.js</code> disappears.',
+    'Now <code>git reset --soft HEAD~1</code>. <code>git status</code> shows contact.html staged. Then <code>git commit -m "Add contact page"</code>.',
+    '<code>git mv about.htm about.html</code> and <code>git rm old-logo.png</code> both stage their change, so <code>git commit -m "…"</code> is enough. <code>git status</code> shows <code>renamed:</code> and <code>deleted:</code> before you commit.'
+  ],
+  solution: String.raw`git log --oneline
+git reset --hard HEAD~1
+git reset --soft HEAD~1
+git status
+git commit -m "Add contact page"
+git mv about.htm about.html
+git rm old-logo.png
+git commit -m "Rename about page and remove old logo"
+git show
+git log --oneline`,
+  explain: 'If you only want to change the last commit\'s message, <code>git commit --amend -m "…"</code> is shorter. <code>reset --soft</code> is more flexible: you can unstage part of the changes and split them into several commits.',
+  real: {
+    setup: String.raw`newdir q17 && newrepo
+printf '<h1>Home</h1>\n' > index.html; printf '<h1>About</h1>\n' > about.htm; printf 'PNG-old-logo\n' > old-logo.png; cm "Create site"
+printf '<form>Contact us</form>\n' > contact.html; cm "Add contact form"
+printf "console.log('debug')\n" > debug.js; cm "WIP: debug logging"`,
+    check: String.raw`t "History is Create site, Add contact page, Rename about page and remove old logo" '[ "$(git log --format=%s | paste -sd "|" -)" = "Rename about page and remove old logo|Add contact page|Create site" ]'
+t "debug.js is gone" '[ ! -e debug.js ]'
+t '"Add contact page" adds contact.html' '[ "$(git diff-tree --no-commit-id --name-only -r HEAD~1)" = contact.html ]'
+t "about.html replaces about.htm, old-logo.png removed" 'git cat-file -e HEAD:about.html && ! git cat-file -e HEAD:about.htm 2>/dev/null && ! git cat-file -e HEAD:old-logo.png 2>/dev/null'
+t "Working tree is clean" '[ -z "$(git status --porcelain)" ]'`
+  }
+});
+
+/* 18 ─────────────────────────────────────────────── */
+const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#0a5cff"/></svg>\n';
+Q.push({
+  id: 'inspect', group: 'Toolbox', station: 'Inspect',
+  title: 'Inspecting a repository: blame, diff, ls-tree and friends',
+  concept: `
+<p>Before you change a project, find your way around it. These commands only read; they never change anything:</p>
+<ul><li><code>git branch -a</code> lists local <b>and</b> remote-tracking branches (<code>remotes/origin/…</code>). <code>git remote -v</code> shows where each remote points.</li>
+<li><code>git symbolic-ref HEAD</code> shows what HEAD points to (<code>refs/heads/main</code>; add <code>--short</code> for just <code>main</code>).</li>
+<li><code>git diff main origin/feature/api</code> compares two branches. Add <code>--name-only</code> to list just the files.</li>
+<li><code>git blame file</code> shows, for <b>every line</b>, the commit and author that last changed it. <code>-L 2,4</code> limits it to some lines.</li>
+<li><code>git ls-files</code> lists the tracked files. <code>git ls-tree -l main</code> lists the files in a branch with their size in bytes (<code>-r</code> to include folders).</li>
+<li><code>git show main:config.js</code> prints a file as it is on a branch or commit.</li></ul>`,
+  sample: `git branch -a
+git remote -v
+git symbolic-ref HEAD
+git diff main origin/feature/api --name-only
+git blame config.js
+git blame -L 2,2 config.js
+git ls-files
+git ls-tree -l main
+git show origin/feature/api:api.js`,
+  task: `
+<p>You cloned the team's <code>shop</code> repository. Investigate it and write your four answers to a new file <code>answers.txt</code>, <b>one per line, in this order</b>:</p>
+<ol><li>Who last changed <b>line 2</b> of <code>config.js</code>? (just the first name)</li>
+<li>Which file does the remote branch <code>feature/api</code> add, compared with <code>main</code>?</li>
+<li>The size in bytes of <code>logo.svg</code> on <code>main</code>.</li>
+<li>The full name of the remote branch that starts with <code>hotfix/</code> (without <code>origin/</code>).</li></ol>
+<p>Also run <code>git symbolic-ref HEAD</code> to see which branch you're on. <small>Write the file with <code>echo "answer" > answers.txt</code> for the first line and <code>echo "answer" >> answers.txt</code> for the next ones, or use <code>nano answers.txt</code>. Don't commit it.</small></p>`,
+  setup(s) {
+    s.serverRepo('you/shop', { desc: 'Online shop' });
+    s.serverCommit('you/shop', 'main', { 'config.js': 'const shop = "Shop";\nconst currency = "EUR";\nconst taxRate = 0.2;\n', 'README.md': '# Shop\n', 'logo.svg': LOGO }, 'Create shop', 'Ana');
+    s.serverCommit('you/shop', 'main', { 'config.js': 'const shop = "Shop";\nconst currency = "USD";\nconst taxRate = 0.2;\n' }, 'Switch to dollars', 'Ben');
+    s.serverCommit('you/shop', 'main', { 'config.js': 'const shop = "Shop";\nconst currency = "USD";\nconst taxRate = 0.21;\n', 'cart.js': 'export const cart = [];\n' }, 'Update tax rate and add cart', 'Cara');
+    const base = s.S['you/shop'].branches.main;
+    s.S['you/shop'].branches['feature/api'] = base;
+    s.serverCommit('you/shop', 'feature/api', { 'api.js': 'export const get = (u) => fetch(u);\n' }, 'Add API client', 'Dev');
+    s.S['you/shop'].branches['hotfix/checkout-total'] = base;
+    s.serverCommit('you/shop', 'hotfix/checkout-total', { 'cart.js': 'export const cart = [];\nexport const total = c => c.reduce((a, b) => a + b, 0);\n' }, 'Fix checkout total', 'Ana');
+    s.script('git clone https://github.com/you/shop.git');
+  },
+  checks: [
+    ['Answer 1: Ben changed line 2 of config.js', s => (H.ans(s)[0] || '').includes('ben')],
+    ['Answer 2: feature/api adds api.js', s => /(^|\W)api\.js\b/.test(H.ans(s)[1] || '')],
+    ['Answer 3: logo.svg is ' + new TextEncoder().encode(LOGO).length + ' bytes', s => (H.ans(s)[2] || '').replace(/\D+/g, ' ').trim().split(' ').includes(String(new TextEncoder().encode(LOGO).length))],
+    ['Answer 4: the branch is hotfix/checkout-total', s => (H.ans(s)[3] || '').includes('hotfix/checkout-total')],
+    ['Ran git symbolic-ref HEAD', s => H.ran(s, /^git\s+symbolic-ref\s+(--short\s+)?HEAD\b/)],
+    ['answers.txt exists and is not committed', s => s.work['answers.txt'] !== undefined && H.tree(s)['answers.txt'] === undefined]
+  ],
+  hints: [
+    '<code>git blame -L 2,2 config.js</code> shows just line 2, with the commit, author and date of its last change.',
+    'The feature branch exists only as <code>origin/feature/api</code> (see <code>git branch -a</code>). Compare: <code>git diff main origin/feature/api --name-only</code>.',
+    '<code>git ls-tree -l main</code> prints the size before the file name. For the answers: <code>echo "Ben" > answers.txt</code>, then <code>echo "…" >> answers.txt</code> three times, and <code>cat answers.txt</code> to check.'
+  ],
+  solution: String.raw`git branch -a
+git remote -v
+git symbolic-ref HEAD
+git blame config.js
+git diff main origin/feature/api --name-only
+git ls-tree -l main
+echo "Ben" > answers.txt
+echo "api.js" >> answers.txt
+echo "` + new TextEncoder().encode(LOGO).length + String.raw`" >> answers.txt
+echo "hotfix/checkout-total" >> answers.txt
+cat answers.txt`,
+  explain: 'Ana created config.js, but Ben changed the currency on line 2 and Cara changed the tax rate on line 3, so blame shows three different authors in one file. Blame answers "who touched this line last", not "who wrote this file".',
+  realNote: 'Uses a local "bare" repository as a stand-in for GitHub, with commits from four teammates.',
+  real: {
+    setup: String.raw`newdir q18
+URL=$(bare q18-shop)
+tmp="$(mktemp -d)"; git clone -q "$URL" "$tmp/s" 2>/dev/null; cd "$tmp/s" || exit 1; git checkout -q -b main
+as(){ git -c user.name="$1" -c user.email="$(echo "$1" | tr A-Z a-z)@example.com" commit -q -m "$2"; }
+printf 'const shop = "Shop";\nconst currency = "EUR";\nconst taxRate = 0.2;\n' > config.js; printf '# Shop\n' > README.md
+printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#0a5cff"/></svg>' > logo.svg
+git add -A && as Ana "Create shop"
+printf 'const shop = "Shop";\nconst currency = "USD";\nconst taxRate = 0.2;\n' > config.js; git add -A && as Ben "Switch to dollars"
+printf 'const shop = "Shop";\nconst currency = "USD";\nconst taxRate = 0.21;\n' > config.js; printf 'export const cart = [];\n' > cart.js; git add -A && as Cara "Update tax rate and add cart"
+git push -q origin main
+git checkout -q -b feature/api; printf 'export const get = (u) => fetch(u);\n' > api.js; git add -A && as Dev "Add API client"; git push -q origin feature/api
+git checkout -q main; git checkout -q -b hotfix/checkout-total; printf 'export const cart = [];\nexport const total = c => c.reduce((a, b) => a + b, 0);\n' > cart.js; git add -A && as Ana "Fix checkout total"; git push -q origin hotfix/checkout-total
+cd "$ROOT/q18" && rm -rf "$tmp"
+git clone -q "$URL" . && git config user.name "Learner" && git config user.email "learner@example.com"`,
+    check: String.raw`A(){ sed -n "$1p" answers.txt 2>/dev/null | tr A-Z a-z; }
+t "Answer 1: who last changed line 2 of config.js" 'A 1 | grep -q "$(git blame --porcelain -L 2,2 config.js | sed -n "s/^author //p" | tr A-Z a-z)"'
+t "Answer 2: the file feature/api adds" 'A 2 | grep -q "$(git diff --name-only main origin/feature/api)"'
+t "Answer 3: size of logo.svg on main" 'A 3 | grep -qw "$(git cat-file -s main:logo.svg)"'
+t "Answer 4: the hotfix branch" 'A 4 | grep -q "$(git branch -r | sed -n "s|^ *origin/\(hotfix/.*\)|\1|p" | tr A-Z a-z)"'
+t "answers.txt is not committed" '! git cat-file -e HEAD:answers.txt 2>/dev/null'`
+  }
+});
+
+/* ═══════════════ From scratch ═══════════════ */
+
+/* 19 ─────────────────────────────────────────────── */
+Q.push({
+  id: 'start-push', group: 'From scratch', station: 'Start & push',
+  title: 'Starting a project from scratch and pushing it to GitHub',
+  concept: `
+<p>When you create an empty repository on GitHub, it shows two recipes.</p>
+<p><b>…or create a new repository on the command line</b></p>
+<ol><li><code>echo "# remote_start" >> README.md</code> creates a first file.</li>
+<li><code>git init</code>, <code>git add README.md</code> and <code>git commit -m "first commit"</code> make the first commit.</li>
+<li><code>git branch -M main</code> renames the current branch to <code>main</code>. <code>-M</code> renames even if a branch with that name already exists. Older Git versions call the first branch <code>master</code>, which is why GitHub includes this step. You can change Git's default once with <code>git config --global init.defaultBranch main</code>.</li>
+<li><code>git remote add origin &lt;url&gt;</code> connects the GitHub repository.</li>
+<li><code>git push -u origin main</code> uploads main and sets its <b>upstream</b>, so later a plain <code>git push</code>, <code>git pull</code> and <code>git status</code> know which remote branch to use.</li></ol>
+<p><b>…or push an existing repository from the command line</b> is just the last three steps: <code>git remote add origin &lt;url&gt;</code>, <code>git branch -M main</code>, <code>git push -u origin main</code> (that's what question 10 did).</p>
+<p><code>git init my-project</code> creates the folder and the repository in one step.</p>`,
+  sample: `echo "# remote_start" >> README.md
+git init
+git add README.md
+git commit -m "first commit"
+git branch -M main
+git remote add origin https://github.com/you/remote_start.git
+git push -u origin main
+git status                       # "up to date with 'origin/main'"`,
+  task: `
+<p>On GitHub you created an empty repository, <code>https://github.com/you/remote_start.git</code>. Your sandbox is an empty folder, and this computer's Git still names the first branch <code>master</code>.</p>
+<ol><li>Follow GitHub's recipe: create <code>README.md</code> containing <code># remote_start</code>, initialize the repository, and commit it as <code>first commit</code>.</li>
+<li>Rename the branch to <code>main</code> with <code>git branch -M main</code>.</li>
+<li>Add the remote <code>origin</code> and push <code>main</code> with an upstream.</li>
+<li>Prove the upstream works: add a line to README.md, commit it, and publish it with just <code>git push</code>.</li></ol>`,
+  setup(s) {
+    s.gcfg['user.name'] = 'You'; s.gcfg['user.email'] = 'you@example.com'; s.gcfg['init.defaultbranch'] = 'master';
+    s.serverRepo('you/remote_start', { desc: '' });
+  },
+  checks: [
+    ['A repository exists, with only a main branch (no master)', s => s.inited && !!s.branches.main && !s.branches.master],
+    ['The first commit is "first commit" and adds README.md with # remote_start', s => { const h = H.hist(s, 'main'); const c = h[h.length - 1]; return !!c && c.msg === 'first commit' && /^#\s*remote_start\s*$/m.test(c.tree['README.md'] || ''); }],
+    ['origin points to github.com/you/remote_start', s => GitSim.repoKey(s.remotes.origin) === 'you/remote_start'],
+    ['main tracks origin/main', s => s.upstream.main === 'origin/main'],
+    ['GitHub has at least two commits and matches your main', s => { const R = s.S['you/remote_start']; return !!R.branches.main && R.branches.main === s.branches.main && H.hist(s, 'main').length >= 2; }],
+    ['Published the second commit with a plain git push', s => H.ran(s, /^git\s+push\s*$/)]
+  ],
+  hints: [
+    'Type the recipe one line at a time, starting with <code>echo "# remote_start" >> README.md</code>. After <code>git commit</code>, the output starts with <code>[master (root-commit) …]</code>: that is the branch you need to rename.',
+    '<code>git branch -M main</code>, then <code>git branch</code> shows <code>* main</code>. Then <code>git remote add origin https://github.com/you/remote_start.git</code> and <code>git push -u origin main</code>.',
+    'For the second commit: <code>echo "Practice project" >> README.md</code>, <code>git commit -am "Describe project"</code>, then <code>git push</code> with no arguments.'
+  ],
+  solution: String.raw`echo "# remote_start" >> README.md
+git init
+git add README.md
+git commit -m "first commit"
+git branch -M main
+git remote add origin https://github.com/you/remote_start.git
+git push -u origin main
+echo "Practice project" >> README.md
+git commit -am "Describe project"
+git push
+git status`,
+  explain: 'Without <code>-u</code> the first push works too, but a later plain <code>git push</code> fails with "has no upstream branch". To avoid the rename in the future, run <code>git config --global init.defaultBranch main</code> once.',
+  realNote: 'Starts from an empty folder, with a local "bare" repository as a stand-in for GitHub. Your own Git may already call the first branch <code>main</code>; <code>git branch -M main</code> is then harmless. Git needs your name and email to commit (see question 15).',
+  real: {
+    setup: String.raw`newdir q19
+URL=$(bare q19-remote_start)
+say "Your stand-in GitHub URL (use it instead of https://github.com/you/remote_start.git): $URL"`,
+    check: String.raw`t "A repository with a main branch and no master" '[ -d .git ] && git rev-parse -q --verify refs/heads/main >/dev/null && ! git rev-parse -q --verify refs/heads/master >/dev/null'
+t 'First commit is "first commit" with README.md' '[ "$(git log --reverse --format=%s main | head -1)" = "first commit" ] && git show "$(git rev-list --max-parents=0 main)":README.md | grep -q "remote_start"'
+t "origin is set and main tracks origin/main" 'git remote get-url origin | grep -q q19-remote_start && [ "$(git rev-parse --abbrev-ref main@{upstream})" = origin/main ]'
+t "The remote has at least two commits and matches main" '[ "$(git rev-list --count main)" -ge 2 ] && [ "$(git rev-parse main)" = "$(git ls-remote origin refs/heads/main | cut -f1)" ]'`
+  }
+});
+
+/* 20 ─────────────────────────────────────────────── */
+Q.push({
+  id: 'gh-cli', group: 'From scratch', station: 'GitHub CLI',
+  title: 'The GitHub CLI: repositories, issues and pull requests from the terminal',
+  concept: `
+<p><code>git</code> moves commits around; <code>gh</code>, the <b>GitHub CLI</b>, talks to GitHub itself: repositories, issues, pull requests. Install it with <code>brew install gh</code> and log in once with <code>gh auth login</code>.</p>
+<ul><li><code>gh --help</code> lists the commands and <code>gh --version</code> shows which version you have. Every subcommand has <code>--help</code> too.</li>
+<li><code>gh repo create name --public</code> (or <code>--private</code>) creates a repository on GitHub. Note it's <code>gh <b>repo</b> create</code>; there is no <code>gh create</code>. Add <code>--source=. --push</code> to publish the repository you're in, or <code>--clone</code> to clone the new one.</li>
+<li><code>gh repo clone owner/name</code> clones without typing the full URL.</li>
+<li><code>gh issue list</code> shows the open issues; <code>gh pr create --title "…" --body "…"</code> opens a pull request for the current branch (push it first).</li>
+<li><code>gh pr status</code> summarizes the PRs for your current branch and the ones you created.</li>
+<li><code>gh pr merge --squash --delete-branch</code> merges the PR as one commit and deletes the branch on GitHub and locally.</li>
+<li><code>gh browse</code> opens the repository (or <code>gh browse 12</code> an issue or PR) in your browser.</li></ul>`,
+  sample: `gh --version
+gh --help
+gh repo create ghcli --public
+gh repo clone you/bash
+cd bash
+gh issue list
+gh pr create --title "Fix typo" --body "Closes #1"
+gh pr status
+gh pr merge --squash --delete-branch
+gh browse`,
+  task: `
+<p>You're logged in to GitHub as <code>you</code>, and your sandbox is an empty folder. Do everything with <code>gh</code> where you can:</p>
+<ol><li>Check which version of <code>gh</code> you have.</li>
+<li>Create a new, empty <b>public</b> repository called <code>ghcli</code>.</li>
+<li>Clone your existing repository <code>you/bash</code> and go into it.</li>
+<li>List its issues. Fix the one about <code>backup.sh</code> on a new branch <code>fix-typo</code>, commit, and push the branch with an upstream.</li>
+<li>Open a pull request whose body closes the issue (<code>Closes #1</code>), and check it with <code>gh pr status</code>.</li>
+<li>Squash-merge it and delete the branch, then open the repository with <code>gh browse</code>.</li></ol>`,
+  setup(s) {
+    s.gcfg['user.name'] = 'You'; s.gcfg['user.email'] = 'you@example.com';
+    s.serverRepo('you/bash', { desc: 'Handy shell scripts' });
+    s.serverCommit('you/bash', 'main', { 'backup.sh': '#!/bin/sh\ncp -r ~/docs /backup\necho "Bakup done"\n', 'README.md': '# bash\nHandy shell scripts.\n' }, 'Add backup script', 'you');
+    s.serverCommit('you/bash', 'main', { 'clean.sh': '#!/bin/sh\nrm -rf ~/tmp/*\n' }, 'Add clean script', 'Ana');
+    s.addIssue('you/bash', 'backup.sh prints "Bakup done"', 'Typo in the final message: it should say "Backup done".');
+  },
+  checks: [
+    ['Checked the gh version', s => H.ran(s, /^gh\s+(--version|version)\b/)],
+    ['GitHub has a new public repository you/ghcli', s => { const R = s.S['you/ghcli']; return !!R && R.visibility === 'public'; }],
+    ['You are working in a clone of you/bash', s => s.inited && GitSim.repoKey(s.remotes.origin) === 'you/bash'],
+    ['backup.sh says "Backup done" on GitHub\'s main', s => { const R = s.S['you/bash']; return /Backup done/.test(s.tree(R.branches.main)['backup.sh'] || ''); }],
+    ['The fix was squash-merged from a pull request', s => { const R = s.S['you/bash']; const pr = R.prs.find(p => p.head === 'fix-typo'); const c = s.C[R.branches.main]; return !!pr && pr.state === 'MERGED' && !!c && c.parents.length === 1 && /\(#\d+\)$/.test(c.msg.split('\n')[0]); }],
+    ['Issue #1 is closed', s => { const i = s.S['you/bash'].issues.find(x => x.n === 1); return !!i && i.state === 'CLOSED'; }],
+    ['fix-typo is deleted on GitHub and locally', s => s.S['you/bash'].prs.some(p => p.head === 'fix-typo') && !s.S['you/bash'].branches['fix-typo'] && !s.branches['fix-typo']],
+    ['Used gh pr status and gh browse', s => H.ran(s, /^gh\s+pr\s+status\b/) && H.ran(s, /^gh\s+browse\b/)]
+  ],
+  hints: [
+    '<code>gh --version</code>, then <code>gh repo create ghcli --public</code>. Without <code>--public</code>, <code>--private</code> or <code>--internal</code>, gh would ask interactively.',
+    '<code>gh repo clone you/bash</code>, <code>cd bash</code>, <code>gh issue list</code>. Then <code>git switch -c fix-typo</code>, edit backup.sh with <code>nano backup.sh</code>, <code>git commit -am "Fix typo in backup message"</code> and <code>git push -u origin fix-typo</code>.',
+    '<code>gh pr create --title "Fix typo in backup message" --body "Closes #1"</code>, <code>gh pr status</code>, <code>gh pr merge --squash --delete-branch</code>, <code>gh browse</code>.'
+  ],
+  solution: String.raw`gh --version
+gh repo create ghcli --public
+gh repo clone you/bash
+cd bash
+gh issue list
+git switch -c fix-typo
+nano backup.sh                  # change Bakup to Backup, then Save
+git commit -am "Fix typo in backup message"
+git push -u origin fix-typo
+gh pr create --title "Fix typo in backup message" --body "Closes #1"
+gh pr status
+gh pr merge --squash --delete-branch
+gh browse`,
+  explain: '"Closes #1" in the PR body links the PR to the issue, so merging closes the issue automatically. In the sandbox you can replace the <code>nano</code> step with <code>echo -e \'#!/bin/sh\\ncp -r ~/docs /backup\\necho "Backup done"\' &gt; backup.sh</code>.',
+  realNote: 'Uses your real GitHub account through the GitHub CLI (<code>brew install gh</code>, then <code>gh auth login</code>). The setup creates a <b>private</b> repository <code>git-practice-bash</code> with an issue. In step 2, create <code>git-practice-ghcli</code> with <code>--private</code> instead of a public <code>ghcli</code>, and clone with <code>gh repo clone git-practice-bash</code>. Delete both afterwards with <code>gh repo delete git-practice-bash</code> and <code>gh repo delete git-practice-ghcli</code>.',
+  real: {
+    setup: String.raw`command -v gh >/dev/null || { echo "Install the GitHub CLI first: brew install gh && gh auth login"; exit 1; }
+gh auth status >/dev/null 2>&1 || { echo "Log in first: gh auth login"; exit 1; }
+for r in git-practice-bash git-practice-ghcli; do gh repo view "$r" >/dev/null 2>&1 && { echo "$r already exists on GitHub. Delete it first: gh repo delete $r"; exit 1; }; done
+newdir q20
+mkdir -p "$ROOT/q20-seed" && cd "$ROOT/q20-seed" && rm -rf .git ./* && newrepo
+printf '#!/bin/sh\ncp -r ~/docs /backup\necho "Bakup done"\n' > backup.sh; printf '# bash\nHandy shell scripts.\n' > README.md; cm "Add backup script"
+printf '#!/bin/sh\nrm -rf ~/tmp/*\n' > clean.sh; cm "Add clean script"
+gh repo create git-practice-bash --private --source=. --remote=origin --push
+gh issue create --title 'backup.sh prints "Bakup done"' --body 'Typo in the final message: it should say "Backup done".'
+cd "$ROOT" && rm -rf "$ROOT/q20-seed"
+say "Now: cd $ROOT/q20 and follow the task (clone git-practice-bash here)."`,
+    check: String.raw`t "git-practice-ghcli exists on GitHub" 'gh repo view git-practice-ghcli >/dev/null'
+t "git-practice-bash is cloned here" 'git -C git-practice-bash remote get-url origin | grep -q git-practice-bash'
+t "A PR from fix-typo was squash-merged" 'cd git-practice-bash && [ "$(gh pr list --state merged --head fix-typo --json number --jq length)" -ge 1 ] && git fetch -q && [ "$(git rev-list --count --merges origin/main)" = 0 ]'
+t "backup.sh is fixed on main" 'cd git-practice-bash && git show origin/main:backup.sh | grep -q "Backup done"'
+t "Issue #1 is closed" 'cd git-practice-bash && [ "$(gh issue view 1 --json state --jq .state)" = CLOSED ]'
+t "fix-typo is deleted on GitHub and locally" 'cd git-practice-bash && ! git ls-remote --exit-code --heads origin fix-typo && ! git rev-parse -q --verify refs/heads/fix-typo'`
+  }
+});
+
 G.EXERCISES = Q;
 G.EXERCISE_HELPERS = H;
 if (typeof module !== 'undefined' && module.exports) module.exports = Q;

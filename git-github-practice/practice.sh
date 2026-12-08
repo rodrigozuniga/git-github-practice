@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Git & GitHub practice: real-repository versions of the 14 exercises.
+# Git & GitHub practice: real-repository versions of the exercises.
 # Generated from questions.js by build-practice.js. Do not edit by hand.
 #
 #   bash practice.sh list          show the exercises
 #   bash practice.sh setup 7       create ~/git-practice/q7 (wipes any previous q7)
 #   bash practice.sh check 7       check your work in ~/git-practice/q7
 #
-# Exercises 10, 11 and 14 use local "bare" repositories in ~/git-practice/remotes
-# as stand-ins for GitHub. Exercise 12 uses your real GitHub account via the gh CLI.
+# Exercises 10, 11, 14, 18 and 19 use local "bare" repositories in ~/git-practice/remotes
+# as stand-ins for GitHub. Exercises 12 and 20 use your real GitHub account via the gh CLI.
+# Exercise 15 changes your global Git config (use your own name and email).
 # Set GIT_PRACTICE_DIR to use a different folder.
 set -u
 ROOT="${GIT_PRACTICE_DIR:-$HOME/git-practice}"
@@ -283,7 +284,112 @@ check_14(){
   t "Your fork is updated" 'git fetch -q origin && [ "$(git rev-parse main)" = "$(git rev-parse origin/main)" ]'
 }
 
-usage(){ sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }
+setup_15(){ # Getting help, configuring Git and creating aliases
+  newdir q15 && git init -q -b main
+  printf '<h1>Team site</h1>\n' > index.html; printf 'body { margin: 0 }\n' > style.css
+  git add -A && git -c user.name=Sam -c user.email=sam@example.com commit -q -m "Create team site"
+  printf '<h1>Team site</h1><p>Welcome!</p>\n' > index.html; printf '<h1>About us</h1>\n' > about.html
+}
+check_15(){
+  cd "$ROOT/q15" 2>/dev/null || { echo "Run: bash practice.sh setup 15"; exit 1; }
+  t "Global user.name and user.email are set" '[ -n "$(git config --global user.name)" ] && [ -n "$(git config --global user.email)" ]'
+  t "This repository has its own user.email, different from the global one" 'L=$(git config --local user.email) && [ -n "$L" ] && [ "$L" != "$(git config --global user.email)" ]'
+  t "Global aliases br and st" '[ "$(git config --global alias.br)" = branch ] && [ "$(git config --global alias.st)" = status ]'
+  t "Global alias ac" 'git config --global alias.ac | grep -Eq "^!git add -A && git commit -m *$"'
+  t "Last commit is Update homepage, with the local email" '[ "$(git log -1 --format=%s)" = "Update homepage" ] && [ "$(git log -1 --format=%ae)" = "$(git config --local user.email)" ]'
+  t "Everything committed, including about.html" '[ -z "$(git status --porcelain)" ] && git cat-file -e HEAD:about.html'
+}
+
+setup_16(){ # Staging with precision: dry runs, unstaging and partial commits
+  newdir q16 && newrepo
+  printf 'function login() { return false }\n' > app.js; printf 'body { color: black }\n' > style.css; printf '# Shop\n' > README.md; cm "Create shop"
+  printf 'function login() { return true }\n' > app.js; printf 'body { color: #222 }\n' > style.css; printf 'remember: ask Ana about prices\n' > notes.txt
+}
+check_16(){
+  cd "$ROOT/q16" 2>/dev/null || { echo "Run: bash practice.sh setup 16"; exit 1; }
+  t '"Fix login bug" changes only app.js' 'C=$(git log --format=%H --grep="^Fix login bug$" -n1) && [ -n "$C" ] && [ "$(git diff-tree --no-commit-id --name-only -r $C)" = app.js ]'
+  t '"Tweak styles" is the latest commit and changes only style.css' '[ "$(git log -1 --format=%s)" = "Tweak styles" ] && [ "$(git diff-tree --no-commit-id --name-only -r HEAD)" = style.css ]'
+  t "notes.txt is untracked and nothing else is pending" '[ "$(git status --porcelain)" = "?? notes.txt" ]'
+}
+
+setup_17(){ # Rewinding commits, renaming and removing files
+  newdir q17 && newrepo
+  printf '<h1>Home</h1>\n' > index.html; printf '<h1>About</h1>\n' > about.htm; printf 'PNG-old-logo\n' > old-logo.png; cm "Create site"
+  printf '<form>Contact us</form>\n' > contact.html; cm "Add contact form"
+  printf "console.log('debug')\n" > debug.js; cm "WIP: debug logging"
+}
+check_17(){
+  cd "$ROOT/q17" 2>/dev/null || { echo "Run: bash practice.sh setup 17"; exit 1; }
+  t "History is Create site, Add contact page, Rename about page and remove old logo" '[ "$(git log --format=%s | paste -sd "|" -)" = "Rename about page and remove old logo|Add contact page|Create site" ]'
+  t "debug.js is gone" '[ ! -e debug.js ]'
+  t '"Add contact page" adds contact.html' '[ "$(git diff-tree --no-commit-id --name-only -r HEAD~1)" = contact.html ]'
+  t "about.html replaces about.htm, old-logo.png removed" 'git cat-file -e HEAD:about.html && ! git cat-file -e HEAD:about.htm 2>/dev/null && ! git cat-file -e HEAD:old-logo.png 2>/dev/null'
+  t "Working tree is clean" '[ -z "$(git status --porcelain)" ]'
+}
+
+setup_18(){ # Inspecting a repository: blame, diff, ls-tree and friends
+  newdir q18
+  URL=$(bare q18-shop)
+  tmp="$(mktemp -d)"; git clone -q "$URL" "$tmp/s" 2>/dev/null; cd "$tmp/s" || exit 1; git checkout -q -b main
+  as(){ git -c user.name="$1" -c user.email="$(echo "$1" | tr A-Z a-z)@example.com" commit -q -m "$2"; }
+  printf 'const shop = "Shop";\nconst currency = "EUR";\nconst taxRate = 0.2;\n' > config.js; printf '# Shop\n' > README.md
+  printf '%s\n' '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#0a5cff"/></svg>' > logo.svg
+  git add -A && as Ana "Create shop"
+  printf 'const shop = "Shop";\nconst currency = "USD";\nconst taxRate = 0.2;\n' > config.js; git add -A && as Ben "Switch to dollars"
+  printf 'const shop = "Shop";\nconst currency = "USD";\nconst taxRate = 0.21;\n' > config.js; printf 'export const cart = [];\n' > cart.js; git add -A && as Cara "Update tax rate and add cart"
+  git push -q origin main
+  git checkout -q -b feature/api; printf 'export const get = (u) => fetch(u);\n' > api.js; git add -A && as Dev "Add API client"; git push -q origin feature/api
+  git checkout -q main; git checkout -q -b hotfix/checkout-total; printf 'export const cart = [];\nexport const total = c => c.reduce((a, b) => a + b, 0);\n' > cart.js; git add -A && as Ana "Fix checkout total"; git push -q origin hotfix/checkout-total
+  cd "$ROOT/q18" && rm -rf "$tmp"
+  git clone -q "$URL" . && git config user.name "Learner" && git config user.email "learner@example.com"
+}
+check_18(){
+  cd "$ROOT/q18" 2>/dev/null || { echo "Run: bash practice.sh setup 18"; exit 1; }
+  A(){ sed -n "$1p" answers.txt 2>/dev/null | tr A-Z a-z; }
+  t "Answer 1: who last changed line 2 of config.js" 'A 1 | grep -q "$(git blame --porcelain -L 2,2 config.js | sed -n "s/^author //p" | tr A-Z a-z)"'
+  t "Answer 2: the file feature/api adds" 'A 2 | grep -q "$(git diff --name-only main origin/feature/api)"'
+  t "Answer 3: size of logo.svg on main" 'A 3 | grep -qw "$(git cat-file -s main:logo.svg)"'
+  t "Answer 4: the hotfix branch" 'A 4 | grep -q "$(git branch -r | sed -n "s|^ *origin/\(hotfix/.*\)|\1|p" | tr A-Z a-z)"'
+  t "answers.txt is not committed" '! git cat-file -e HEAD:answers.txt 2>/dev/null'
+}
+
+setup_19(){ # Starting a project from scratch and pushing it to GitHub
+  newdir q19
+  URL=$(bare q19-remote_start)
+  say "Your stand-in GitHub URL (use it instead of https://github.com/you/remote_start.git): $URL"
+}
+check_19(){
+  cd "$ROOT/q19" 2>/dev/null || { echo "Run: bash practice.sh setup 19"; exit 1; }
+  t "A repository with a main branch and no master" '[ -d .git ] && git rev-parse -q --verify refs/heads/main >/dev/null && ! git rev-parse -q --verify refs/heads/master >/dev/null'
+  t 'First commit is "first commit" with README.md' '[ "$(git log --reverse --format=%s main | head -1)" = "first commit" ] && git show "$(git rev-list --max-parents=0 main)":README.md | grep -q "remote_start"'
+  t "origin is set and main tracks origin/main" 'git remote get-url origin | grep -q q19-remote_start && [ "$(git rev-parse --abbrev-ref main@{upstream})" = origin/main ]'
+  t "The remote has at least two commits and matches main" '[ "$(git rev-list --count main)" -ge 2 ] && [ "$(git rev-parse main)" = "$(git ls-remote origin refs/heads/main | cut -f1)" ]'
+}
+
+setup_20(){ # The GitHub CLI: repositories, issues and pull requests from the terminal
+  command -v gh >/dev/null || { echo "Install the GitHub CLI first: brew install gh && gh auth login"; exit 1; }
+  gh auth status >/dev/null 2>&1 || { echo "Log in first: gh auth login"; exit 1; }
+  for r in git-practice-bash git-practice-ghcli; do gh repo view "$r" >/dev/null 2>&1 && { echo "$r already exists on GitHub. Delete it first: gh repo delete $r"; exit 1; }; done
+  newdir q20
+  mkdir -p "$ROOT/q20-seed" && cd "$ROOT/q20-seed" && rm -rf .git ./* && newrepo
+  printf '#!/bin/sh\ncp -r ~/docs /backup\necho "Bakup done"\n' > backup.sh; printf '# bash\nHandy shell scripts.\n' > README.md; cm "Add backup script"
+  printf '#!/bin/sh\nrm -rf ~/tmp/*\n' > clean.sh; cm "Add clean script"
+  gh repo create git-practice-bash --private --source=. --remote=origin --push
+  gh issue create --title 'backup.sh prints "Bakup done"' --body 'Typo in the final message: it should say "Backup done".'
+  cd "$ROOT" && rm -rf "$ROOT/q20-seed"
+  say "Now: cd $ROOT/q20 and follow the task (clone git-practice-bash here)."
+}
+check_20(){
+  cd "$ROOT/q20" 2>/dev/null || { echo "Run: bash practice.sh setup 20"; exit 1; }
+  t "git-practice-ghcli exists on GitHub" 'gh repo view git-practice-ghcli >/dev/null'
+  t "git-practice-bash is cloned here" 'git -C git-practice-bash remote get-url origin | grep -q git-practice-bash'
+  t "A PR from fix-typo was squash-merged" 'cd git-practice-bash && [ "$(gh pr list --state merged --head fix-typo --json number --jq length)" -ge 1 ] && git fetch -q && [ "$(git rev-list --count --merges origin/main)" = 0 ]'
+  t "backup.sh is fixed on main" 'cd git-practice-bash && git show origin/main:backup.sh | grep -q "Backup done"'
+  t "Issue #1 is closed" 'cd git-practice-bash && [ "$(gh issue view 1 --json state --jq .state)" = CLOSED ]'
+  t "fix-typo is deleted on GitHub and locally" 'cd git-practice-bash && ! git ls-remote --exit-code --heads origin fix-typo && ! git rev-parse -q --verify refs/heads/fix-typo'
+}
+
+usage(){ sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
 case "${1:-}" in
   list) cat <<'EOF'
    1  Your first repository and commits
@@ -300,6 +406,12 @@ case "${1:-}" in
   12  Issues and pull requests: the GitHub flow
   13  Rebase and cherry-pick
   14  Forks and keeping them in sync
+  15  Getting help, configuring Git and creating aliases
+  16  Staging with precision: dry runs, unstaging and partial commits
+  17  Rewinding commits, renaming and removing files
+  18  Inspecting a repository: blame, diff, ls-tree and friends
+  19  Starting a project from scratch and pushing it to GitHub
+  20  The GitHub CLI: repositories, issues and pull requests from the terminal
 EOF
   ;;
   setup)

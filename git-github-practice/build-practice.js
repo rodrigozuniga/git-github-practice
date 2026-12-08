@@ -5,15 +5,16 @@ require('./sim.js');
 const Q = require('./questions.js');
 
 const header = String.raw`#!/usr/bin/env bash
-# Git & GitHub practice: real-repository versions of the 14 exercises.
+# Git & GitHub practice: real-repository versions of the exercises.
 # Generated from questions.js by build-practice.js. Do not edit by hand.
 #
 #   bash practice.sh list          show the exercises
 #   bash practice.sh setup 7       create ~/git-practice/q7 (wipes any previous q7)
 #   bash practice.sh check 7       check your work in ~/git-practice/q7
 #
-# Exercises 10, 11 and 14 use local "bare" repositories in ~/git-practice/remotes
-# as stand-ins for GitHub. Exercise 12 uses your real GitHub account via the gh CLI.
+# Exercises 10, 11, 14, 18 and 19 use local "bare" repositories in ~/git-practice/remotes
+# as stand-ins for GitHub. Exercises 12 and 20 use your real GitHub account via the gh CLI.
+# Exercise 15 changes your global Git config (use your own name and email).
 # Set GIT_PRACTICE_DIR to use a different folder.
 set -u
 ROOT="${"$"}{GIT_PRACTICE_DIR:-$HOME/git-practice}"
@@ -41,7 +42,7 @@ Q.forEach((q, i) => {
 
 const list = Q.map((q, i) => `  ${String(i + 1).padStart(2)}  ${q.title}`).join('\n');
 const footer = `
-usage(){ sed -n '2,12p' "$0" | sed 's/^# \\{0,1\\}//'; }
+usage(){ sed -n '2,13p' "$0" | sed 's/^# \\{0,1\\}//'; }
 case "\${1:-}" in
   list) cat <<'EOF'
 ${list}

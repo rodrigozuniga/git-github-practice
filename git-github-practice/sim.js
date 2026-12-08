@@ -104,6 +104,47 @@ function repoKey(url) {
   return m ? (m[1] + '/' + m[2]).toLowerCase() : null;
 }
 
+/* Short built-in documentation for `git help <cmd>`, `git <cmd> --help` and `git <cmd> -h`. */
+const DOCS = {
+  init: ['Create an empty Git repository or reinitialize an existing one', ['git init [-b <branch-name>] [<directory>]'], [['-b, --initial-branch <name>', 'name of the first branch (default: init.defaultBranch, or main here)'], ['<directory>', 'create the repository in this folder']]],
+  clone: ['Clone a repository into a new directory', ['git clone <repository> [<directory>]'], [['<repository>', 'URL to copy, e.g. https://github.com/you/repo.git']]],
+  config: ['Get and set repository or global options', ['git config [--global | --local] <name> [<value>]', 'git config [--global | --local] --list [--show-origin]', 'git config [--global] --unset <name>'], [['--global', 'use ~/.gitconfig (all your repositories)'], ['--local', 'use .git/config (this repository only; the default when setting)'], ['-l, --list', 'list all variables set in config files'], ['--show-origin', 'show which file each value comes from'], ['--unset', 'remove a variable']]],
+  status: ['Show the working tree status', ['git status [<options>]'], [['-s, --short', 'give the output in the short format'], ['-b, --branch', 'show branch information']]],
+  add: ['Add file contents to the index', ['git add [<options>] [--] <pathspec>...'], [['-n, --dry-run', 'show what would be added, without adding'], ['-A, --all', 'add changes from all tracked and untracked files'], ['-u, --update', 'update tracked files only'], ['-f, --force', 'allow adding otherwise ignored files']]],
+  commit: ['Record changes to the repository', ['git commit [-a] [-m <msg>] [--amend] [--] [<pathspec>...]'], [['-m, --message <msg>', 'commit message'], ['-a, --all', 'commit all changed tracked files'], ['--amend', 'amend previous commit'], ['--allow-empty', 'allow a commit with no changes'], ['<pathspec>', 'commit only these files, as they are in the working tree']]],
+  restore: ['Restore working tree files', ['git restore [--staged] [--worktree] [--source=<tree>] <pathspec>...'], [['-S, --staged', 'restore the index (unstage)'], ['-W, --worktree', 'restore the working tree (default)'], ['-s, --source <tree-ish>', 'which commit to restore from']]],
+  reset: ['Reset current HEAD to the specified state', ['git reset [--soft | --mixed | --hard] [<commit>]', 'git reset [<tree-ish>] [--] <pathspec>...'], [['--soft', 'move HEAD only; keep index and working tree'], ['--mixed', 'move HEAD and reset the index (default)'], ['--hard', 'reset HEAD, index and working tree']]],
+  rm: ['Remove files from the working tree and from the index', ['git rm [-r] [--cached] [--] <pathspec>...'], [['--cached', 'only remove from the index; keep the file'], ['-r', 'allow recursive removal']]],
+  mv: ['Move or rename a file, a directory, or a symlink', ['git mv <source> <destination>'], []],
+  diff: ['Show changes between commits, commit and working tree, etc', ['git diff [<options>] [<commit>] [--] [<path>...]', 'git diff [<options>] --staged [<commit>] [--] [<path>...]', 'git diff [<options>] <commit> <commit> [--] [<path>...]'], [['--staged, --cached', 'compare the index with the last commit'], ['--name-only', 'show only names of changed files'], ['--stat', 'show changed files']]],
+  log: ['Show commit logs', ['git log [<options>] [<revision-range>] [[--] <path>...]'], [['--oneline', 'one line per commit'], ['--graph', 'draw the branch structure'], ['--all', 'show all branches'], ['-n <number>', 'limit the number of commits']]],
+  show: ['Show various types of objects', ['git show [<object>...]', 'git show <commit>:<path>'], [['--stat', 'show changed files only']]],
+  blame: ['Show what revision and author last modified each line of a file', ['git blame [-L <start>,<end>] [<rev>] [--] <file>'], [['-L <start>,<end>', 'annotate only the given line range'], ['-s', 'suppress author name and date']]],
+  branch: ['List, create, or delete branches', ['git branch [-a | -r] [-v]', 'git branch <branchname> [<start-point>]', 'git branch (-m | -M) [<oldbranch>] <newbranch>', 'git branch (-d | -D) <branchname>...'], [['-a, --all', 'list both local and remote-tracking branches'], ['-r, --remotes', 'list remote-tracking branches'], ['-v, -vv', 'show the last commit (and upstream with -vv)'], ['-m, --move', 'rename a branch'], ['-M', 'rename a branch even if the new name exists'], ['-d, --delete', 'delete a fully merged branch'], ['-D', 'delete a branch even if not merged']]],
+  switch: ['Switch branches', ['git switch [-c <new-branch>] <branch>', 'git switch --detach <commit>'], [['-c, --create <branch>', 'create and switch to a new branch'], ['-d, --detach', 'detach HEAD at the commit']]],
+  checkout: ['Switch branches or restore working tree files', ['git checkout [-b <new-branch>] <branch>', 'git checkout [<tree-ish>] -- <pathspec>...'], [['-b <branch>', 'create and checkout a new branch']]],
+  merge: ['Join two or more development histories together', ['git merge [--no-ff] [-m <msg>] <commit>', 'git merge --abort'], [['--no-ff', 'always create a merge commit'], ['--ff-only', 'refuse to merge unless fast-forward'], ['--squash', '(not simulated) combine into one staged change'], ['--abort', 'abort the current conflict resolution']]],
+  rebase: ['Reapply commits on top of another base tip', ['git rebase <upstream>', 'git rebase (--continue | --skip | --abort)'], [['--continue', 'continue after resolving conflicts'], ['--abort', 'abort and restore the original branch'], ['--skip', 'skip the current commit']]],
+  'cherry-pick': ['Apply the changes introduced by some existing commits', ['git cherry-pick <commit>...', 'git cherry-pick (--continue | --abort)'], []],
+  revert: ['Revert some existing commits', ['git revert <commit>...', 'git revert (--continue | --abort)'], [['--no-edit', 'do not open an editor for the message']]],
+  stash: ['Stash the changes in a dirty working directory away', ['git stash [push [-m <message>] [-u]]', 'git stash (list | show | pop | apply | drop | clear)'], [['-m, --message <msg>', 'describe the stash'], ['-u, --include-untracked', 'also stash untracked files']]],
+  tag: ['Create, list, delete or verify a tag object', ['git tag [-a] [-m <msg>] <tagname> [<commit>]', 'git tag -d <tagname>...', 'git tag [-n[<num>]] [-l [<pattern>...]]'], [['-a, --annotate', 'annotated tag, needs a message'], ['-m <msg>', 'tag message'], ['-d, --delete', 'delete tags'], ['-n[<num>]', 'print <num> lines of each tag message'], ['-l, --list', 'list tag names']]],
+  remote: ['Manage set of tracked repositories', ['git remote [-v | --verbose]', 'git remote add <name> <url>', 'git remote rename <old> <new>', 'git remote remove <name>', 'git remote set-url <name> <newurl>'], [['-v, --verbose', 'show the URL after the name']]],
+  fetch: ['Download objects and refs from another repository', ['git fetch [<repository>] [--prune]'], [['-p, --prune', 'remove remote-tracking refs that no longer exist on the remote']]],
+  pull: ['Fetch from and integrate with another repository or a local branch', ['git pull [--rebase | --no-rebase] [<repository> [<branch>]]'], [['--rebase', 'rebase your commits on top of the upstream'], ['--no-rebase', 'merge the upstream (default)']]],
+  push: ['Update remote refs along with associated objects', ['git push [-u] [--force] [<repository> [<refspec>...]]', 'git push <repository> --delete <branch>', 'git push --tags'], [['-u, --set-upstream', 'set upstream for git pull/status'], ['-f, --force', 'force updates'], ['--tags', 'push all tags'], ['-d, --delete', 'delete refs on the remote']]],
+  'ls-files': ['Show information about files in the index and the working tree', ['git ls-files [-c] [-m] [-d] [-o] [-i] [-s] [--exclude-standard] [<file>...]'], [['-c, --cached', 'tracked files (default)'], ['-m, --modified', 'modified files'], ['-d, --deleted', 'deleted files'], ['-o, --others', 'untracked files'], ['-i, --ignored', 'ignored files (with -o and --exclude-standard)'], ['-s, --stage', 'show mode, object name and stage']]],
+  'ls-tree': ['List the contents of a tree object', ['git ls-tree [-r] [-d] [-t] [-l] [--name-only] <tree-ish> [<path>...]'], [['-r', 'recurse into subtrees'], ['-d', 'only show trees'], ['-t', 'show trees when recursing'], ['-l, --long', 'include object size'], ['--name-only', 'list only filenames']]],
+  'symbolic-ref': ['Read, modify and delete symbolic refs', ['git symbolic-ref [--short] <name>', 'git symbolic-ref <name> <ref>'], [['--short', 'shorten ref output (refs/heads/main -> main)']]],
+  help: ['Display help information about Git', ['git help [-a | --all] [-g | --guides] [<command> | <guide>]'], [['-a, --all', 'print all available commands'], ['-g, --guides', 'print list of useful guides']]]
+};
+const GUIDES = [
+  ['attributes', 'Defining attributes per path'], ['cli', 'Git command-line interface and conventions'], ['core-tutorial', 'A Git core tutorial for developers'],
+  ['everyday', 'A useful minimum set of commands for Everyday Git'], ['faq', 'Frequently asked questions about using Git'], ['glossary', 'A Git Glossary'],
+  ['ignore', 'Specifies intentionally untracked files to ignore'], ['modules', 'Defining submodule properties'], ['revisions', 'Specifying revisions and ranges for Git'],
+  ['submodules', 'Mounting one repository inside another'], ['tutorial', 'A tutorial introduction to Git'], ['workflows', 'An overview of recommended workflows with Git']
+];
+
 const HELP = [
   'Shell:  ls [-a]  cat <file>  echo "text" > file  echo "more" >> file  echo -e "a\\nb" > file',
   '        touch <file>  rm [-r] <path>  mv <a> <b>  mkdir [-p]  rmdir  cd <dir>|..  pwd',
@@ -113,14 +154,38 @@ const HELP = [
   '        branch [-d|-D|-m|-a|-v]  switch [-c]  checkout [-b]  merge [--no-ff|--abort]',
   '        rebase [--continue|--abort|--skip]  cherry-pick  revert  stash [push|list|pop|apply|drop|show]',
   '        tag [-a] [-m] [-d]  remote [-v|add|remove|rename|set-url]  fetch [--prune]  pull [--rebase]',
-  '        push [-u] [--force] [--tags] [--delete]  config',
+  '        push [-u] [--force] [--tags] [--delete]  config [--global] [--list]  blame  symbolic-ref',
   '        ls-files [-m|-d|-o|-i|-s] [--exclude-standard]  ls-tree [-r] [-d] [-t] [-l] [--name-only] <tree-ish>',
-  'GitHub: gh pr create|list|view|merge|checkout|close   gh issue create|list|view|close   gh repo view',
+  'Docs:   git help <command>  git <command> -h  git help -g  git help --all',
+  'GitHub: gh pr create|list|view|status|merge|checkout|close   gh issue create|list|view|close',
+  '        gh repo create|clone|view   gh browse   gh --version',
   'Chain commands with &&. Use ↑/↓ for history. Nothing here touches your real files or GitHub.'
 ].join('\n');
 
+const GH_HELP = [
+  'Work seamlessly with GitHub from the command line.  (simulated)', '',
+  'USAGE', '  gh <command> <subcommand> [flags]', '',
+  'CORE COMMANDS',
+  '  browse:      Open repositories, issues, pull requests, and more in the browser',
+  '  issue:       Manage issues            (create, list, view, close)',
+  '  pr:          Manage pull requests     (create, list, view, status, merge, checkout, close)',
+  '  repo:        Manage repositories      (create, clone, view)', '',
+  'ADDITIONAL COMMANDS',
+  '  auth:        Authenticate gh and git with GitHub   (gh auth status)', '',
+  'FLAGS',
+  '  --help      Show help for command',
+  '  --version   Show gh version', '',
+  'EXAMPLES',
+  '  $ gh repo create my-project --public',
+  '  $ gh repo clone you/notes-app',
+  '  $ gh issue list',
+  '  $ gh pr create --title "Fix login" --body "Closes #1"',
+  '  $ gh pr status',
+  '  $ gh pr merge --squash --delete-branch'
+].join('\n');
+
 class GitSim {
-  constructor() { this.C = {}; this.S = {}; this.seq = 0; this.dir = 'project'; this.meta = {}; this.fresh(); }
+  constructor() { this.C = {}; this.S = {}; this.seq = 0; this.dir = 'project'; this.meta = {}; this.gcfg = {}; this.hist = []; this.fresh(); }
   fresh() {
     this.inited = false; this.work = {}; this.index = {}; this.branches = {}; this.bseq = {}; this.tags = {};
     this.rrefs = {}; this.head = { branch: 'main' }; this.remotes = {}; this.upstream = {}; this.stashes = [];
@@ -130,6 +195,7 @@ class GitSim {
   /* ---------- running ---------- */
   run(line) {
     this.o = []; this.ui = {}; this.err = false;
+    if (String(line).trim()) this.hist.push(String(line).trim());
     const t = tokenize(line);
     if (t.error) return { text: 'bash: ' + t.error, error: true };
     for (const g of t.groups) {
@@ -143,6 +209,10 @@ class GitSim {
     return Object.assign({ text: this.o.join('\n'), error: this.err }, this.ui);
   }
   script(src) {
+    const n = this.hist.length;
+    try { this.scriptLines(src); } finally { this.hist.length = n; }
+  }
+  scriptLines(src) {
     for (const raw of String(src).split('\n')) {
       const l = raw.trim(); if (!l || l.startsWith('#')) continue;
       const r = this.run(l);
@@ -242,6 +312,7 @@ class GitSim {
     if (d === undefined || d === '~' || d === '~/' + this.dir) { this.cwd = ''; return; }
     // Leaving the project folder isn't simulated: going above it just stays at the top.
     const p = this.path(d);
+    if (!this.cwd && d.replace(/\/$/, '') === this.dir && !this.isDir(p)) return;
     if (this.work[p] !== undefined) this.die('cd: not a directory: ' + d);
     if (!this.isDir(p)) this.die('cd: no such file or directory: ' + d);
     this.cwd = p;
@@ -321,7 +392,8 @@ class GitSim {
     let id = hash7(msg + '|' + this.seq + '|' + parents.join(',') + '|' + JSON.stringify(tree));
     while (this.C[id]) id = hash7(id + 'x');
     const clean = {}; keys(tree).forEach(k => { if (tree[k] !== undefined) clean[k] = tree[k]; });
-    this.C[id] = { id, tree: clean, parents: parents.filter(Boolean), msg, seq: this.seq, author: author || this.cfg['user.name'] || 'You' };
+    const who = author || this.getCfg('user.name') || 'You';
+    this.C[id] = { id, tree: clean, parents: parents.filter(Boolean), msg, seq: this.seq, author: who, email: (!author && this.getCfg('user.email')) || who.toLowerCase().replace(/\W+/g, '') + '@example.com' };
     return id;
   }
   prefix(s) { if (!/^[0-9a-f]{4,40}$/.test(s)) return null; const ids = keys(this.C).filter(k => k.startsWith(s.slice(0, 7)) && s.startsWith(k.slice(0, s.length))); return ids.length === 1 ? ids[0] : null; }
@@ -469,32 +541,138 @@ class GitSim {
   /* ---------- git ---------- */
   git(a) {
     const sub = a[0], args = a.slice(1).filter(x => typeof x === 'string');
-    if (!sub || sub === 'help' || sub === '--help') return this.p(HELP);
+    if (!sub || sub === '--help') return this.p(HELP);
     if (sub === '--version' || sub === 'version') return this.p('git version 2.47.0 (simulator)');
+    if (sub === 'help') return this.helpCmd(args);
+    if (DOCS[sub] && args.includes('--help')) return this.helpCmd([sub]);
+    if (DOCS[sub] && args.includes('-h') && !(sub === 'branch' && args.length > 1)) return this.usage(sub);
+    if (!this.builtin(sub)) {
+      const al = this.getCfg('alias.' + sub);
+      if (al !== undefined) return this.runAlias(sub, al, a.slice(1));
+    }
     if (!['init', 'clone', 'config'].includes(sub) && !this.inited) this.die('fatal: not a git repository (or any of the parent directories): .git');
-    const fn = {
+    const fn = this.builtin(sub);
+    if (!fn) this.die("git: '" + sub + "' is not a git command, or this simulator doesn't support it. Type help.");
+    return fn.call(this, args);
+  }
+  builtin(sub) {
+    return {
       init: this.init, status: this.status, add: this.add, commit: this.commit, log: this.log, diff: this.diff,
       show: this.show, branch: this.branch, switch: a2 => this.switchCmd(a2, false), checkout: a2 => this.switchCmd(a2, true),
       restore: this.restore, reset: this.reset, merge: this.merge, rebase: this.rebase, 'cherry-pick': this.cherryPick,
       revert: this.revert, stash: this.stash, tag: this.tag, remote: this.remote, fetch: this.fetch, pull: this.pull,
       push: this.push, clone: this.clone, config: this.config, rm: this.grm, mv: this.gmv,
-      'ls-files': this.lsFiles, 'ls-tree': this.lsTree
-    }[sub];
-    if (!fn) this.die("git: '" + sub + "' is not a git command, or this simulator doesn't support it. Type help.");
-    return fn.call(this, args);
+      'ls-files': this.lsFiles, 'ls-tree': this.lsTree, blame: this.blame, 'symbolic-ref': this.symbolicRef
+    }[sub] || null;
   }
-  init() {
-    if (this.inited) return this.p('Reinitialized existing Git repository in /home/you/' + this.dir + '/.git/');
-    this.inited = true; this.head = { branch: 'main' };
+  /* ---------- documentation ---------- */
+  helpCmd(a) {
+    if (a.includes('-g') || a.includes('--guides')) {
+      this.p('The Git concept guides are:\n' + GUIDES.map(([n, d]) => '   ' + n.padEnd(16) + d).join('\n') + '\n\n\'git help <concept>\' to read about a specific subcommand or concept.\n(simulator: the guides themselves are not included here; read them at https://git-scm.com/docs)');
+      return;
+    }
+    if (a.includes('-a') || a.includes('--all')) {
+      const names = keys(DOCS).filter(n => n !== 'help').sort();
+      this.p('See \'git help <command>\' to read about a specific subcommand\n\nMain Porcelain Commands\n' + names.map(n => '   ' + n.padEnd(16) + DOCS[n][0]).join('\n'));
+      const al = keys(Object.assign({}, this.gcfg, this.cfg)).filter(k => k.startsWith('alias.'));
+      if (al.length) this.p('\nCommand aliases\n' + al.map(k => '   ' + k.slice(6).padEnd(16) + this.getCfg(k)).join('\n'));
+      return;
+    }
+    const name = a.find(x => !x.startsWith('-'));
+    if (!name) return this.p(HELP + '\n\nSee \'git help <command>\' for one command, \'git help -a\' for all of them and \'git help -g\' for concept guides.');
+    const al = this.getCfg('alias.' + name);
+    if (!DOCS[name] && al !== undefined) return this.p("'" + name + "' is aliased to '" + al + "'");
+    const g = GUIDES.find(x => x[0] === name || 'git' + x[0] === name);
+    if (g) return this.p('GIT' + g[0].toUpperCase() + '\n\nNAME\n       git' + g[0] + ' - ' + g[1] + '\n\n(simulator: read the full guide at https://git-scm.com/docs/git' + g[0] + ')');
+    const d = DOCS[name];
+    if (!d) this.die("No manual entry for git-" + name);
+    const [sum, use, opts] = d;
+    this.p('GIT-' + name.toUpperCase() + '(1)\n\nNAME\n       git-' + name + ' - ' + sum + '\n\nSYNOPSIS\n' + use.map(u => '       ' + u).join('\n') +
+      (opts.length ? '\n\nOPTIONS\n' + opts.map(([f, t]) => '       ' + f + '\n           ' + t).join('\n\n') : '') +
+      '\n\n(simulator: a short version of the manual. Real Git opens the full page; see https://git-scm.com/docs/git-' + name + ')');
+  }
+  usage(name) {
+    const [, use, opts] = DOCS[name];
+    const w = Math.max(20, ...opts.map(o => o[0].length + 4));
+    this.p(use.map((u, i) => (i ? '   or: ' : 'usage: ') + u).join('\n') + (opts.length ? '\n\n' + opts.map(([f, t]) => ('    ' + f).padEnd(w + 2) + t).join('\n') : ''));
+  }
+  /* ---------- config and aliases ---------- */
+  // Section and variable names are case-insensitive (init.defaultBranch == init.defaultbranch).
+  cfgKey(k) { return String(k).replace(/^([^.]+)/, m => m.toLowerCase()).replace(/\.([^.]+)$/, m => m.toLowerCase()); }
+  getCfg(k) { k = this.cfgKey(k); return this.cfg[k] !== undefined ? this.cfg[k] : this.gcfg[k]; }
+  runAlias(name, al, rest) {
+    this.aliasDepth = (this.aliasDepth || 0) + 1;
+    try {
+      if (this.aliasDepth > 5) this.die("fatal: alias loop detected: expansion of '" + name + "' does not terminate");
+      if (al.startsWith('!')) {
+        // Shell alias: the text after ! runs as a shell command, with your arguments added at the end.
+        const q = x => typeof x === 'string' ? '"' + x.replace(/(["\\$`])/g, '\\$1') + '"' : x.op;
+        const t = tokenize(al.slice(1) + (rest.length ? ' ' + rest.map(q).join(' ') : ''));
+        if (t.error) this.die('bash: ' + t.error);
+        for (const g of t.groups) this.cmd(g);
+        return;
+      }
+      const t = tokenize(al);
+      if (t.error || t.groups.length !== 1) this.die("fatal: bad alias.'" + name + "' string: " + al);
+      const g = t.groups[0];
+      if (g[0] === name) this.die("fatal: alias loop detected: expansion of '" + name + "' does not terminate");
+      return this.git(g.concat(rest));
+    } finally { this.aliasDepth--; }
+  }
+  init(a) {
+    let dir = null, b = null;
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i];
+      if (x === '-b' || x === '--initial-branch') b = a[++i];
+      else if (x.startsWith('--initial-branch=')) b = x.slice(17);
+      else if (x === '-q' || x === '--quiet') { /* */ }
+      else if (x.startsWith('-')) this.die("error: unknown option '" + x + "'");
+      else dir = x;
+    }
+    if (dir && dir.replace(/\/$/, '') !== '.' && !(this.cwd === '' && dir.replace(/\/$/, '') === this.dir)) {
+      // This sandbox holds one repository; `git init name` makes that repository live in a new folder `name`.
+      if (this.inited) this.die("simulator: this sandbox already holds a repository ('" + this.dir + "'). Run git init without a folder name to reinitialize it, or press Reset.");
+      if (keys(this.work).length || this.cwd) this.die('simulator: git init <folder> only works in an empty sandbox. Run plain git init to make a repository here.');
+      this.dir = dir.replace(/\/$/, '').split('/').pop();
+      this.inited = true; this.head = { branch: b || this.getCfg('init.defaultBranch') || 'main' };
+      this.p('Initialized empty Git repository in /home/you/' + this.dir + '/.git/\n(simulator: you are now inside ' + this.dir + '/)');
+      return;
+    }
+    if (this.inited) {
+      if (b) this.p("warning: re-init: ignored --initial-branch=" + b);
+      return this.p('Reinitialized existing Git repository in /home/you/' + this.dir + '/.git/');
+    }
+    this.inited = true; this.head = { branch: b || this.getCfg('init.defaultBranch') || 'main' };
     this.p('Initialized empty Git repository in /home/you/' + this.dir + '/.git/');
   }
   config(a) {
-    a = a.filter(x => x !== '--global' && x !== '--local');
-    if (a[0] === '--list' || a[0] === '-l') { keys(this.cfg).forEach(k => this.p(k + '=' + this.cfg[k])); return; }
-    if (a[0] === '--unset') { delete this.cfg[a[1]]; return; }
-    if (!a[0]) this.die('usage: git config [--global] <name> [<value>]');
-    if (a.length === 1) { if (this.cfg[a[0]] !== undefined) this.p(this.cfg[a[0]]); else this.err = true; return; }
-    this.cfg[a[0]] = a.slice(1).join(' ');
+    let scope = null, list = false, unset = false, origin = false, get = false; const pos = [];
+    for (const x of a) {
+      if (x === '--global') scope = 'global'; else if (x === '--local') scope = 'local';
+      else if (x === '--list' || x === '-l') list = true; else if (x === '--unset') unset = true;
+      else if (x === '--show-origin') origin = true; else if (x === '--get') get = true;
+      else if (x === '--system') this.die('simulator: --system config is not simulated; use --global or --local');
+      else if (x.startsWith('-')) this.die("error: unknown option '" + x + "'");
+      else pos.push(x);
+    }
+    if (scope === 'local' && !this.inited) this.die('fatal: --local can only be used inside a git repository');
+    const file = sc => sc === 'global' ? 'file:/home/you/.gitconfig' : 'file:.git/config';
+    if (list) {
+      const show = (sc, o) => keys(o).forEach(k => this.p((origin ? file(sc) + '\t' : '') + k + '=' + o[k]));
+      if (scope !== 'local') show('global', this.gcfg);
+      if (scope !== 'global' && this.inited) show('local', this.cfg);
+      return;
+    }
+    if (!pos[0]) this.die('usage: git config [--global | --local] <name> [<value>]\n   or: git config [--global | --local] --list');
+    if (!/^[a-z][\w-]*\.(.+\.)?[\w-]+$/i.test(pos[0])) this.die('error: key does not contain a section: ' + pos[0]);
+    const k = this.cfgKey(pos[0]);
+    if (unset) { const o = scope === 'global' ? this.gcfg : this.cfg; if (o[k] === undefined) { this.err = true; return; } delete o[k]; return; }
+    if (pos.length === 1 || get) {
+      const v = scope === 'global' ? this.gcfg[k] : scope === 'local' ? this.cfg[k] : this.getCfg(k);
+      if (v !== undefined) this.p(v); else this.err = true; return;
+    }
+    if (scope !== 'global' && !this.inited) this.die('fatal: not in a git directory\n(use --global to set it for all your repositories)');
+    (scope === 'global' ? this.gcfg : this.cfg)[k] = pos.slice(1).join(' ');
   }
   status(a) {
     const ch = this.changes();
@@ -540,6 +718,20 @@ class GitSim {
     return [...out].sort();
   }
   add(a) {
+    const dry = a.includes('-n') || a.includes('--dry-run'), verbose = a.includes('-v') || a.includes('--verbose');
+    if (dry || verbose) {
+      // Run the real add, report what changed in the index, and for a dry run put the index back.
+      const I0 = Object.assign({}, this.index), C0 = this.op ? new Set(this.op.conflicts) : null;
+      this.addFiles(a.filter(x => !['-n', '--dry-run', '-v', '--verbose'].includes(x)));
+      const out = [];
+      for (const f of union(I0, this.index)) if (I0[f] !== this.index[f]) out.push((this.index[f] === undefined ? 'remove' : 'add') + " '" + this.rel(f) + "'");
+      if (dry) { this.index = I0; if (C0) this.op.conflicts = C0; }
+      out.forEach(l => this.p(l));
+      return;
+    }
+    return this.addFiles(a);
+  }
+  addFiles(a) {
     const force = a.includes('-f') || a.includes('--force');
     const paths = a.filter(x => !x.startsWith('-'));
     if (a.includes('-A') || a.includes('--all') || a.includes('-u')) paths.push('.');
@@ -560,7 +752,7 @@ class GitSim {
     }
   }
   commit(a) {
-    const msgs = []; let all = false, amend = false, allowEmpty = false;
+    const msgs = [], only = []; let all = false, amend = false, allowEmpty = false, dd = false;
     for (let i = 0; i < a.length; i++) {
       const x = a[i];
       if (x === '-m' || x === '--message') { if (a[i + 1] === undefined) this.die("error: switch `m' requires a value"); msgs.push(a[++i]); }
@@ -569,9 +761,12 @@ class GitSim {
       else if (x === '-a' || x === '--all') all = true;
       else if (x === '--amend') amend = true;
       else if (x === '--allow-empty') allowEmpty = true;
-      else if (x === '--no-edit' || x === '-q') { /* ok */ }
-      else this.die("error: unknown option or argument '" + x + "' (this simulator needs: git commit -m \"message\")");
+      else if (x === '--no-edit' || x === '-q' || x === '-o' || x === '--only') { /* ok */ }
+      else if (x === '--') dd = true;
+      else if (dd || !x.startsWith('-')) only.push(x);
+      else this.die("error: unknown option '" + x.replace(/^-+/, '') + "'");
     }
+    if (only.length && all) this.die('fatal: paths \'' + only.join(' ') + " ...' with -a does not make sense");
     if (this.op && this.op.kind === 'rebase') this.die('You are in the middle of a rebase. After fixing conflicts, run "git add <file>" and then "git rebase --continue".');
     if (this.op && this.op.conflicts.size) this.die("error: Committing is not possible because you have unmerged files.\nhint: Fix them up in the work tree, and then use 'git add/rm <file>'\nhint: as appropriate to mark resolution and make a commit.\nfatal: Exiting because of an unresolved conflict.");
     if (all) for (const p of keys(this.index)) { if (this.work[p] === undefined) delete this.index[p]; else this.index[p] = this.work[p]; }
@@ -590,6 +785,21 @@ class GitSim {
     }
     if (!msg && msgs.length) this.die('Aborting commit due to empty commit message.');
     if (!msg) this.die('error: no commit message. In this simulator always pass one: git commit -m "Describe the change"');
+    if (only.length) {
+      // git commit <paths>: commit just these tracked files, exactly as they are in the working tree.
+      const H = this.headTree(), T = Object.assign({}, H);
+      for (const raw of only) {
+        const p = this.path(raw); let hit = false;
+        for (const f of union(this.index, H)) if (p === '' || f === p || f.startsWith(p + '/')) {
+          hit = true;
+          if (this.work[f] === undefined) { delete T[f]; delete this.index[f]; } else { T[f] = this.work[f]; this.index[f] = this.work[f]; }
+        }
+        if (!hit) this.die("error: pathspec '" + raw + "' did not match any file(s) known to git");
+      }
+      if (!allowEmpty && sameTree(T, H)) { this.status([]); this.err = true; return; }
+      const id = this.mk(T, hid ? [hid] : [], msg);
+      this.setHead(id); this.report(id, !hid); return;
+    }
     if (!allowEmpty && sameTree(this.index, this.headTree())) {
       const ch = this.changes();
       this.status([]);
@@ -633,7 +843,7 @@ class GitSim {
       if (oneline) { this.p(g + c.id + dec(c.id) + ' ' + c.msg.split('\n')[0]); continue; }
       const L = [g + 'commit ' + c.id + dec(c.id)];
       if (c.parents.length > 1) L.push((graph ? '| ' : '') + 'Merge: ' + c.parents.join(' '));
-      L.push((graph ? '| ' : '') + 'Author: ' + c.author + ' <' + c.author.toLowerCase().replace(/\W+/g, '') + '@example.com>');
+      L.push((graph ? '| ' : '') + 'Author: ' + c.author + ' <' + c.email + '>');
       L.push((graph ? '| ' : '') + 'Date:   ' + this.date(c.seq), (graph ? '|' : ''));
       lines(c.msg).forEach(l => L.push((graph ? '| ' : '') + '    ' + l));
       L.push(graph ? '|' : '');
@@ -683,7 +893,7 @@ class GitSim {
     const id = this.need(rev); const c = this.C[id];
     if (this.tags[rev] && this.tags[rev].annotated) this.p('tag ' + rev + '\nTagger: You <you@example.com>\n\n' + this.tags[rev].msg + '\n');
     const d = this.decor();
-    this.p('commit ' + id + (d[id] ? ' (' + d[id].join(', ') + ')' : '') + (c.parents.length > 1 ? '\nMerge: ' + c.parents.join(' ') : '') + '\nAuthor: ' + c.author + '\nDate:   ' + this.date(c.seq) + '\n\n' + lines(c.msg).map(l => '    ' + l).join('\n') + '\n');
+    this.p('commit ' + id + (d[id] ? ' (' + d[id].join(', ') + ')' : '') + (c.parents.length > 1 ? '\nMerge: ' + c.parents.join(' ') : '') + '\nAuthor: ' + c.author + ' <' + c.email + '>\nDate:   ' + this.date(c.seq) + '\n\n' + lines(c.msg).map(l => '    ' + l).join('\n') + '\n');
     if (c.parents.length < 2) this.diffFiles(this.tree(c.parents[0]), c.tree, a.includes('--stat') || a.includes('--name-only'));
   }
   branch(a) {
@@ -712,6 +922,7 @@ class GitSim {
     if (flag('-m') || flag('-M')) {
       const [o, nn] = pos.length === 1 ? [this.cur(), pos[0]] : pos;
       if (!this.branches[o] && o !== this.head.branch) this.die("error: refname refs/heads/" + o + ' not found');
+      if (nn === o) return;
       if (this.branches[nn] && !flag('-M')) this.die("fatal: a branch named '" + nn + "' already exists");
       if (this.branches[o]) { this.branches[nn] = this.branches[o]; delete this.branches[o]; }
       this.bseq[nn] = this.bseq[o]; if (this.upstream[o]) { this.upstream[nn] = this.upstream[o]; delete this.upstream[o]; }
@@ -831,11 +1042,17 @@ class GitSim {
       else if (x === '--') dd = true; else if (x === '-q') { /* */ }
       else if (x.startsWith('-')) this.die("error: unknown option '" + x + "'");
       else if (!dd && target === null && this.resolve(x)) target = x;
+      else if (!dd && target === null && /^(HEAD|@|[\w./-]+)([~^]\d*)+$/.test(x)) this.die("fatal: ambiguous argument '" + x + "': unknown revision or path not in the working tree.\nUse '--' to separate paths from revisions, like this:\n'git <command> [<revision>...] -- [<file>...]'");
       else paths.push(x);
+    }
+    if (!this.headId() && (!target || target === 'HEAD')) {
+      // Nothing committed yet: reset can only unstage.
+      if (mode !== 'mixed') this.die('fatal: Failed to resolve \'HEAD\' as a valid ref.');
+      if (!paths.length) { this.index = {}; return; }
     }
     if (paths.length) {
       if (mode !== 'mixed') this.die('fatal: Cannot do ' + mode + ' reset with paths.');
-      const T = this.tree(this.need(target || 'HEAD'));
+      const T = this.headId() || target ? this.tree(this.need(target || 'HEAD')) : {};
       for (const raw of paths) { const p = this.path(raw); let hit = false; for (const f of union(this.index, T)) if (f === p || f.startsWith(p + '/') || p === '') { hit = true; if (T[f] === undefined) delete this.index[f]; else this.index[f] = T[f]; } if (!hit) this.die("fatal: ambiguous argument '" + raw + "': unknown revision or path not in the working tree."); }
       const ch = this.changes(); if (ch.unstaged.length) this.p('Unstaged changes after reset:\n' + ch.unstaged.map(([k, f]) => (k === 'deleted' ? 'D' : 'M') + '\t' + f).join('\n'));
       return;
@@ -1061,6 +1278,58 @@ class GitSim {
     });
     return p => ms.some(m => m(p));
   }
+  blame(a) {
+    let range = null, quiet = false; const pos = [];
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i];
+      if (x === '-L') range = a[++i]; else if (x.startsWith('-L')) range = x.slice(2);
+      else if (x === '-s') quiet = true; else if (x === '--') continue;
+      else if (x.startsWith('-')) this.die("error: unknown option '" + x + "'");
+      else pos.push(x);
+    }
+    if (!pos.length) this.die('usage: git blame [-L <start>,<end>] [<rev>] [--] <file>');
+    const rev = pos.length > 1 ? pos[0] : 'HEAD', raw = pos[pos.length - 1], f = this.path(raw);
+    const start = rev === 'HEAD' && !this.headId() ? null : this.need(rev);
+    if (!start || this.tree(start)[f] === undefined) this.die("fatal: no such path '" + raw + "' in " + rev);
+    // Walk back along first parents. Each line keeps its position in the older version until the
+    // commit where it was not present in the parent: that commit gets the blame.
+    const text = lines(this.tree(start)[f]), owner = new Array(text.length).fill(null);
+    let pos2 = text.map((_, i) => i), c = start;
+    while (c && pos2.some((x, i) => x !== null && owner[i] === null)) {
+      const C = this.C[c], par = C.parents[0];
+      const mine = lines(C.tree[f]), prev = par && this.tree(par)[f] !== undefined ? lines(this.tree(par)[f]) : [];
+      const map = new Array(mine.length).fill(null); let pi = 0, ci = 0;
+      for (const op of lcsOps(prev, mine)) { if (op === '=') map[ci++] = pi++; else if (op === '-') pi++; else ci++; }
+      pos2 = pos2.map((x, i) => {
+        if (x === null || owner[i] !== null) return x;
+        if (map[x] === null) { owner[i] = c; return null; }
+        return map[x];
+      });
+      c = par;
+    }
+    let lo = 1, hi = text.length;
+    if (range) { const m = String(range).match(/^(\d+)(?:,(\+?)(\d+))?$/); if (!m) this.die('fatal: -L parameter \'' + range + "' starting at line 1: bad format"); lo = +m[1]; hi = m[3] ? (m[2] ? lo + +m[3] - 1 : +m[3]) : text.length; if (lo < 1 || lo > text.length) this.die('fatal: file ' + raw + ' has only ' + text.length + ' lines'); hi = Math.min(hi, text.length); }
+    const iso = seq => new Date(Date.UTC(2026, 10, 2, 9, 0) + seq * 37 * 60000).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' +0000');
+    const aw = Math.max(...owner.map(o => this.C[o].author.length)), nw = String(text.length).length;
+    for (let i = lo - 1; i < hi; i++) {
+      const C = this.C[owner[i]], id = (C.parents.length ? '' : '^') + C.id;
+      this.p(id.padEnd(8) + ' (' + (quiet ? '' : C.author.padEnd(aw) + ' ' + iso(C.seq) + ' ') + String(i + 1).padStart(nw) + ') ' + text[i]);
+    }
+  }
+  symbolicRef(a) {
+    const short = a.includes('--short') || a.includes('-q'), pos = a.filter(x => !x.startsWith('-'));
+    if (!pos.length) this.die('usage: git symbolic-ref [--short] <name> [<ref>]');
+    if (pos[0] !== 'HEAD') this.die("fatal: ref " + pos[0] + " is not a symbolic ref");
+    if (pos[1]) {
+      if (!pos[1].startsWith('refs/heads/')) this.die("fatal: Refusing to point HEAD outside of refs/heads/");
+      const b = pos[1].slice(11);
+      // Like real Git, this only repoints HEAD: the index and your files stay as they are.
+      this.head = { branch: b };
+      return;
+    }
+    if (this.head.branch === undefined) this.die('fatal: ref HEAD is not a symbolic ref');
+    this.p(short ? this.head.branch : 'refs/heads/' + this.head.branch);
+  }
   lsFiles(a) {
     const f = { c: false, m: false, d: false, o: false, i: false, s: false, ex: false }; const pos = [];
     const map = { '-c': 'c', '--cached': 'c', '-m': 'm', '--modified': 'm', '-d': 'd', '--deleted': 'd', '-o': 'o', '--others': 'o', '-i': 'i', '--ignored': 'i', '-s': 's', '--stage': 's', '--exclude-standard': 'ex' };
@@ -1196,7 +1465,7 @@ class GitSim {
     if (!hid) { this.moveTo(tid); this.setHead(tid); return; }
     if (this.isAnc(tid, hid)) { this.p('Already up to date.'); return; }
     if (this.isAnc(hid, tid)) return this.doMerge(tid, remote + '/' + rb, {});
-    if (!mode) mode = this.cfg['pull.rebase'] === 'true' ? 'rebase' : this.cfg['pull.rebase'] === 'false' ? 'merge' : this.cfg['pull.ff'] === 'only' ? 'ff' : null;
+    if (!mode) mode = this.getCfg('pull.rebase') === 'true' ? 'rebase' : this.getCfg('pull.rebase') === 'false' ? 'merge' : this.getCfg('pull.ff') === 'only' ? 'ff' : null;
     if (!mode) this.die('hint: You have divergent branches and need to specify how to reconcile them.\nhint: You can do so by running one of the following commands sometime before\nhint: your next pull:\nhint:\nhint:   git config pull.rebase false  # merge\nhint:   git config pull.rebase true   # rebase\nhint:   git config pull.ff only       # fast-forward only\nhint:\nhint: You can also pass --rebase, --no-rebase,\nhint: or --ff-only on the command line to override the configured default per\nhint: invocation.\nfatal: Need to specify how to reconcile divergent branches.');
     if (mode === 'ff') this.die('fatal: Not possible to fast-forward, aborting.');
     if (mode === 'rebase') return this.rebase([remote + '/' + rb]);
@@ -1319,13 +1588,37 @@ class GitSim {
   }
   gh(a) {
     const area = a[0], sub = a[1], rest = a.slice(2).filter(x => typeof x === 'string');
-    if (!area || area === 'help' || area === '--help') return this.p('Simulated GitHub CLI. Supported:\n  gh pr create --title "..." --body "..." [--base main]\n  gh pr list | gh pr view [n] | gh pr merge [n] --merge|--squash|--rebase [--delete-branch]\n  gh pr checkout <n> | gh pr close <n>\n  gh issue create --title "..." [--body "..."] | gh issue list | gh issue view <n> | gh issue close <n>\n  gh repo view');
+    if (!area || area === 'help' || area === '--help' || area === '-h') return this.p(GH_HELP);
+    if (area === '--version' || area === 'version') return this.p('gh version 2.63.0 (simulator)\nhttps://github.com/cli/cli/releases/tag/v2.63.0');
+    if (sub === '--help' || sub === '-h') return this.p(GH_HELP);
+    if (area === 'create') this.die('unknown command "create" for "gh"\n\nDid you mean this?\n\trepo create\n\n(simulator: the command is gh repo create <name> --public)');
+    if (area === 'repo' && (sub === 'create' || sub === 'new')) return this.ghRepoCreate(rest);
+    if (area === 'repo' && sub === 'clone') {
+      const pos = rest.filter(x => !x.startsWith('-'));
+      if (!pos[0]) this.die('cannot clone: repository argument required');
+      const key = pos[0].includes('/') ? GitSim.repoKey('https://github.com/' + pos[0].replace(/^https:\/\/github\.com\//, '')) : 'you/' + pos[0].toLowerCase();
+      if (!key || !this.S[key]) this.die('GraphQL: Could not resolve to a Repository with the name \'' + pos[0] + "'. (repository)");
+      return this.clone(['https://github.com/' + this.S[key].key + '.git'].concat(pos[1] ? [pos[1]] : []));
+    }
     if (area === 'auth') return this.p('github.com\n  ✓ Logged in to github.com account you (simulated)');
+    if (area === 'repo' && sub === 'view' && rest[0] && !rest[0].startsWith('-')) {
+      const key = GitSim.repoKey('https://github.com/' + (rest[0].includes('/') ? rest[0] : 'you/' + rest[0])), R2 = key && this.S[key];
+      if (!R2) this.die('GraphQL: Could not resolve to a Repository with the name \'' + rest[0] + "'. (repository)");
+      return this.p(this.repoCard(R2));
+    }
     if (!this.inited) this.die('failed to run git: fatal: not a git repository (or any of the parent directories): .git');
     const R = this.ghRepo();
     if (area === 'repo') {
-      if (sub !== 'view') this.die('simulator supports: gh repo view');
-      this.p(R.key + '\n' + (R.desc || '') + '\n\nBranches: ' + (keys(R.branches).join(', ') || '(empty repository)') + '\nhttps://github.com/' + R.key); return;
+      if (sub !== 'view') this.die('simulator supports: gh repo create | clone | view');
+      this.p(this.repoCard(R)); return;
+    }
+    if (area === 'browse') {
+      const o = this.opts(a.slice(1).filter(x => typeof x === 'string'), { nob: ['bool', '--no-browser', '-n'], branch: ['--branch', '-b'] });
+      const t = o._[0]; let url = 'https://github.com/' + R.key;
+      if (t && /^#?\d+$/.test(t)) { const n = +t.replace('#', ''); url += (R.prs.find(q => q.n === n) ? '/pull/' : '/issues/') + n; }
+      else if (t) url += '/tree/' + (o.branch || this.cur() || R.def) + '/' + this.path(t);
+      else if (o.branch) url += '/tree/' + o.branch;
+      return this.p(o.nob ? url : 'Opening ' + url.replace('https://', '') + ' in your browser.\n(simulator: there is no browser here. Real gh opens this page.)');
     }
     if (area === 'issue') {
       if (sub === 'list') { const open = R.issues.filter(i => i.state === 'OPEN'); if (!open.length) return this.p('no open issues in ' + R.key); this.p('Showing ' + open.length + ' open issue' + (open.length === 1 ? '' : 's') + ' in ' + R.key + '\n'); open.forEach(i => this.p('#' + i.n + '\t' + i.title)); return; }
@@ -1336,12 +1629,21 @@ class GitSim {
       if (sub === 'reopen') { if (!iss) this.die('no issue #' + n); iss.state = 'OPEN'; this.p('✓ Reopened issue #' + n); return; }
       this.die('simulator supports: gh issue create|list|view|close');
     }
-    if (area !== 'pr') this.die('unknown command "' + area + '" for "gh" (simulator supports pr, issue, repo)');
+    if (area !== 'pr') this.die('unknown command "' + area + '" for "gh" (simulator supports browse, issue, pr, repo)');
     const prFor = x => {
       if (x !== undefined && x !== null && x !== '') { const n = +String(x).replace('#', ''); const pr = R.prs.find(q => q.n === n) || R.prs.find(q => q.head === x && q.state === 'OPEN'); if (!pr) this.die('GraphQL: Could not resolve to a PullRequest with the number of ' + x + '.'); return pr; }
       const pr = R.prs.find(q => q.head === this.cur() && q.state === 'OPEN') || R.prs.slice().reverse().find(q => q.head === this.cur());
       if (!pr) this.die('no pull requests found for branch "' + this.cur() + '"'); return pr;
     };
+    if (sub === 'status') {
+      const cur = this.cur(), line = pr => '  #' + pr.n + '  ' + pr.title + ' [' + pr.head + ']' + (pr.state === 'OPEN' ? '' : '\n   - ' + (pr.state === 'MERGED' ? 'Merged' : 'Closed'));
+      const mine = R.prs.filter(q => q.state === 'OPEN' && (q.author || 'you') === 'you');
+      const here = R.prs.slice().reverse().find(q => q.head === cur);
+      this.p('\nRelevant pull requests in ' + R.key + '\n\nCurrent branch\n' + (here ? line(here) : '  There is no pull request associated with [' + cur + ']') +
+        '\n\nCreated by you\n' + (mine.length ? mine.map(line).join('\n') : '  You have no open pull requests') +
+        '\n\nRequesting a code review from you\n  You have no pull requests to review\n');
+      return;
+    }
     if (sub === 'create') {
       const o = this.opts(rest, { title: ['--title', '-t'], body: ['--body', '-b'], base: ['--base', '-B'], head: ['--head', '-H'], fill: ['bool', '--fill', '-f'], draft: ['bool', '--draft', '-d'], web: ['bool', '--web', '-w'] });
       const head = o.head || this.cur(), base = o.base || R.def;
@@ -1411,7 +1713,37 @@ class GitSim {
       }
       return;
     }
-    this.die('simulator supports: gh pr create|list|view|merge|checkout|close');
+    this.die('simulator supports: gh pr create|list|view|status|merge|checkout|close');
+  }
+  repoCard(R) {
+    return R.key + (R.visibility ? '  (' + R.visibility + ')' : '') + '\n' + (R.desc ? R.desc + '\n' : '') + '\nBranches: ' + (keys(R.branches).join(', ') || '(empty repository)') + '\nhttps://github.com/' + R.key;
+  }
+  ghRepoCreate(rest) {
+    const o = this.opts(rest, { pub: ['bool', '--public'], priv: ['bool', '--private'], internal: ['bool', '--internal'], desc: ['--description', '-d'], source: ['--source', '-s'], remote: ['--remote', '-r'], push: ['bool', '--push'], clone: ['bool', '--clone', '-c'], readme: ['bool', '--add-readme'], conf: ['bool', '--confirm', '-y'] });
+    let name = o._[0];
+    if (!name && o.source) name = this.dir;
+    if (!name) this.die('simulator: give the repository a name, e.g. gh repo create my-project --public (interactive prompts are not supported)');
+    const vis = o.pub ? 'public' : o.priv ? 'private' : o.internal ? 'internal' : null;
+    if (!vis) this.die('X `--public`, `--private`, or `--internal` required when not running interactively');
+    if (name.includes('/') && name.split('/')[0].toLowerCase() !== 'you') this.die("GraphQL: you don't have permission to create repositories in '" + name.split('/')[0] + "' (createRepository)\n(simulator: you are logged in as 'you', so use you/" + name.split('/')[1] + ' or just ' + name.split('/')[1] + ')');
+    const key = 'you/' + name.split('/').pop();
+    if (this.S[key.toLowerCase()]) this.die('GraphQL: Name already exists on this account (createRepository)');
+    if (o.source && !this.inited) this.die("current directory is not a git repository. Run `git init` to initialize it");
+    if (o.push && !o.source) this.die('`--push` enabled but no `--source` specified');
+    const R = this.serverRepo(key, { desc: o.desc || '' }); R.visibility = vis;
+    if (o.readme) this.serverCommit(key, 'main', { 'README.md': '# ' + key.split('/')[1] + '\n' }, 'Initial commit', 'you');
+    this.p('✓ Created repository ' + key + ' on GitHub\n  https://github.com/' + key);
+    const url = 'https://github.com/' + key + '.git';
+    if (o.source) {
+      if (this.path(o.source) !== '' && this.path(o.source) !== this.cwd) this.die('simulator: use --source=. from inside your repository');
+      const rn = o.remote || 'origin';
+      if (this.remotes[rn]) this.die('X Unable to add remote "' + rn + '": it already exists');
+      this.remotes[rn] = url; this.p('✓ Added remote ' + url);
+      if (o.push) { const b = this.cur(); if (!this.branches[b]) this.die('X Unable to push: you have no commits yet'); this.push(['-u', rn, b]); this.p('✓ Pushed commits to ' + url); }
+    } else if (o.clone) {
+      if (this.inited) this.p('(simulator: this sandbox already holds a repository, so it was not cloned)');
+      else this.clone([url]);
+    }
   }
 
   /* ---------- setup helpers (used by exercises) ---------- */

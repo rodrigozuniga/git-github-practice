@@ -35,7 +35,7 @@ a{color:var(--blue)}
 .score b{font-size:40px;color:var(--ink);font-weight:800;letter-spacing:-.02em;margin-right:6px;font-variant-numeric:tabular-nums}
 .lede{max-width:68ch;margin:14px 0 6px;font-size:17px}
 .mapwrap{overflow-x:auto;margin:8px -6px 0;padding:0 6px}
-#map{display:block;width:100%;min-width:860px;height:210px}
+#map{display:block;width:100%;min-width:1060px;height:228px}
 #map .st{cursor:pointer}
 #map .st:focus{outline:none}
 #map .st:focus-visible circle,#map .st:hover circle{stroke-width:6}
@@ -159,11 +159,11 @@ footer{color:var(--muted);font-size:14px}
   <div class="wrap">
     <div class="titlebar">
       <h1>Git &amp; GitHub, hands-on</h1>
-      <div class="sidebox"><div class="score"><b id="doneN">0</b>of 14 exercises solved</div>
+      <div class="sidebox"><div class="score"><b id="doneN">0</b>of 20 exercises solved</div>
       <button class="allbtn" id="allTog" type="button"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 10l5-5 5 5M7 19l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Collapse all exercises</span></button></div>
     </div>
-    <p class="lede">Fourteen exercises, from your first commit to pull requests and forks. Each one explains the idea, then gives you a live terminal and a commit graph that redraws as you type. Hints and solutions stay folded until you open them.</p>
-    <div class="mapwrap"><svg id="map" role="img" aria-label="Course map: 14 exercises grouped into Basics, Branching, Undo and stash, GitHub, and Advanced"></svg></div>
+    <p class="lede">Twenty exercises, from your first commit to pull requests and forks, plus a toolbox (help, config, precise staging, rewinding, inspecting) and starting a project from scratch with git and the GitHub CLI. Each one explains the idea, then gives you a live terminal and a commit graph that redraws as you type. Hints and solutions stay folded until you open them.</p>
+    <div class="mapwrap"><svg id="map" role="img" aria-label="Course map: 20 exercises grouped into Basics, Branching, Undo and stash, GitHub, Advanced, Toolbox, and From scratch"></svg></div>
     <div class="meta">
       <span>The terminals are simulated. Nothing touches your files or your GitHub account.</span>
       <details><summary>Terminal cheat sheet</summary><pre class="cheat" id="cheat"></pre></details>
@@ -180,7 +180,7 @@ footer{color:var(--muted);font-size:14px}
 <script>
 {
 const Q = window.EXERCISES;
-const GROUPS = { 'Basics': '--red', 'Branching': '--blue', 'Undo & stash': '--amber', 'GitHub': '--green', 'Advanced': '--purple' };
+const GROUPS = { 'Basics': '--red', 'Branching': '--blue', 'Undo & stash': '--amber', 'GitHub': '--green', 'Advanced': '--purple', 'Toolbox': '--cyan', 'From scratch': '--pink' };
 const LANES = ['--red', '--blue', '--green', '--purple', '--amber', '--pink', '--cyan'];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const css = v => 'var(' + v + ')';
@@ -482,9 +482,10 @@ function paintSolved() {
 /* ---------- course map ---------- */
 const map = document.getElementById('map');
 function drawMap() {
-  const W = Math.max(map.clientWidth || 860, 860), Hh = 210;
-  const left = 34, step = (W - left * 2) / (Q.length - 1);
-  const gnames = Object.keys(GROUPS), lvl = g => (gnames.indexOf(g) % 2 ? 92 : 148);
+  const W = Math.max(map.clientWidth || 1060, 1060), Hh = 228;
+  // Station labels slant up and to the right, so leave room on the right for the last one.
+  const left = 34, right = 110, step = (W - left - right) / (Q.length - 1);
+  const gnames = Object.keys(GROUPS), lvl = g => (gnames.indexOf(g) % 2 ? 110 : 166);
   const pts = Q.map((q, i) => ({ x: left + i * step, y: lvl(q.group), q, i }));
   let paths = '', st = '', gl = '';
   gnames.forEach((g, gi) => {
